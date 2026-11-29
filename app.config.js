@@ -18,6 +18,7 @@ module.exports = () => ({
   web: { favicon: './assets/favicon.png' },
   ios: {
     supportsTablet: false,
+    buildNumber: '3',
     bundleIdentifier: brand.bundleId,
     infoPlist: {
       NSCameraUsageDescription: 'Take a photo of what you are selling and stamp it on the spot.',

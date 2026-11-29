@@ -21,3 +21,4 @@ yarn-error.*
 *.tsbuildinfo
 /ios
 /android
+__pycache__/
