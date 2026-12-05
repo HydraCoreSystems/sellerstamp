@@ -6,6 +6,10 @@ name: Android Build (AAB)
 # This is the upload key. Google Play App Signing holds the final app signing key.
 # For a later upload, raise android.versionCode in app.config.js and give the same number here.
 on:
+  # TEMPORARY for the first build, before this file is on the default branch. Removed before merge.
+  push:
+    branches: [claude/android-build-1]
+    paths: [.github/workflows/android-build.yml]
   workflow_dispatch:
     inputs:
       version_code:
