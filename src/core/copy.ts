@@ -206,17 +206,28 @@ export const PAYWALL = {
   notNow: 'Not now',
   storeDown: 'The store could not be reached. Your stamps are safe. Try again in a moment.',
   tryAgain: 'Try again',
-  terms: [
-    'Payment is charged to your Apple Account at confirmation of purchase.',
-    'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
-    'Your account is charged for renewal within 24 hours before the end of the current period.',
-    'Manage or cancel any time in your Apple Account settings.',
-  ],
   termsLink: 'Terms of use',
   restore: 'Restore purchases',
 };
 
-export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+/** The store the seller pays through, named as that store names things. Anything not Android reads as Apple. */
+const STORES = {
+  apple: { account: 'Apple Account', terms: 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' },
+  google: { account: 'Google Play account', terms: 'https://play.google.com/about/play-terms/' },
+} as const;
+
+const store = (platform: string) => (platform === 'android' ? STORES.google : STORES.apple);
+
+/** The legal lines under the paywall. */
+export const paywallTerms = (platform: string): string[] => [
+  `Payment is charged to your ${store(platform).account} at confirmation of purchase.`,
+  'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
+  'Your account is charged for renewal within 24 hours before the end of the current period.',
+  `Manage or cancel any time in your ${store(platform).account} settings.`,
+];
+
+/** Where the terms of use link lands. */
+export const termsUrl = (platform: string): string => store(platform).terms;
 
 export const ERRORS = {
   photo: 'Could not read this photo.',
@@ -234,6 +245,6 @@ export function allCopy(): string[] {
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
   [HONESTY, STYLE_NAMES, STYLE_NOTES, FONT_NAMES, STRENGTH_NAMES, CORNER_NAMES, HOME, FIRST_RUN, STUDIO, BATCH, SETTINGS, PAYWALL, ERRORS].forEach(walk);
-  out.push(stampsLine(3, false), stampsLine(3, true), leftLine(1), leftLine(5));
+  out.push(stampsLine(3, false), stampsLine(3, true), leftLine(1), leftLine(5), ...paywallTerms('ios'), ...paywallTerms('android'));
   return out;
 }

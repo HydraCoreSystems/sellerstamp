@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, ScrollView, Text, View } from 'react-native';
-import { PAYWALL, TERMS_URL } from '../core/copy';
+import { Image, Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { PAYWALL, paywallTerms, termsUrl } from '../core/copy';
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, planLine, type PlanProduct } from '../core/entitlement';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
@@ -113,10 +113,10 @@ export default function Paywall() {
       <Button title={PAYWALL.notNow} kind="quiet" onPress={() => router.back()} />
 
       <View style={{ marginTop: 16 }}>
-        {PAYWALL.terms.map((t) => (
+        {paywallTerms(Platform.OS).map((t) => (
           <Text key={t} style={{ fontFamily: face.regular, fontSize: 11, color: colors.gold, lineHeight: 16, marginBottom: 4 }}>{t}</Text>
         ))}
-        <Button title={PAYWALL.termsLink} kind="quiet" onPress={() => void Linking.openURL(TERMS_URL)} />
+        <Button title={PAYWALL.termsLink} kind="quiet" onPress={() => void Linking.openURL(termsUrl(Platform.OS))} />
       </View>
     </ScrollView>
   );

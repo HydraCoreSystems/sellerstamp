@@ -4,7 +4,7 @@
  * Three ways to lift the free stamp count: a monthly plan, a yearly plan, or a lifetime unlock bought
  * once. Nothing else changes with payment: every style, setting and save works in the free app.
  *
- * Prices live on Apple's side and are shown from the store's own answer, never typed in here.
+ * Prices live on the store's side and are shown from the store's own answer, never typed in here.
  */
 import brand from './brand.json';
 
@@ -44,6 +44,7 @@ export function readEntitlement(raw: unknown): Entitlement {
 export interface ActiveSub {
   productId: string;
   isActive: boolean;
+  /** Sent by Apple only. Google Play reports no end date to the app, so this is absent on Android. */
   expirationDateIOS?: number | null;
 }
 
@@ -55,11 +56,34 @@ export function entitlementFrom(subs: ActiveSub[], owned: string[], now: number)
   for (const s of subs) {
     if (!s.isActive || !(SUBSCRIPTION_SKUS as readonly string[]).includes(s.productId)) continue;
     // An active plan with no date from the store counts for a day, then is asked about again.
+    // This is every Google Play plan: Play lists a plan as active only while it is paid for.
     const end = typeof s.expirationDateIOS === 'number' && s.expirationDateIOS > 0 ? s.expirationDateIOS : now + DAY;
     until = Math.max(until, end);
   }
   return { until: until > now ? until : null, lifetime: owned.includes(LIFETIME_SKU) };
 }
+
+/** The slice of a store purchase this app reads. */
+export interface OwnedPurchase {
+  productId: string;
+  purchaseState?: string | null;
+  /** Google Play only. False until the app has told Play the purchase was delivered. */
+  isAcknowledgedAndroid?: boolean | null;
+}
+
+/** A pending purchase (Google Play allows paying later, for one) is not paid for yet. */
+export const isPaid = (p: OwnedPurchase): boolean => p.purchaseState !== 'pending';
+
+/** The products the person owns and has paid for. */
+export const ownedIds = (purchases: OwnedPurchase[]): string[] => purchases.filter(isPaid).map((p) => p.productId);
+
+/**
+ * Paid purchases of ours that Google Play still waits to hear about. Play refunds a purchase that is not
+ * acknowledged within three days, so these are finished again if the app closed before the first try.
+ * Apple purchases never carry the field, so this is always empty on an iPhone.
+ */
+export const unacknowledged = <T extends OwnedPurchase>(purchases: T[]): T[] =>
+  purchases.filter((p) => p.isAcknowledgedAndroid === false && isPaid(p) && (ALL_SKUS as readonly string[]).includes(p.productId));
 
 /** The slice of a store product the paywall reads. */
 export interface PlanProduct {
@@ -79,5 +103,5 @@ export function planLine(p: PlanProduct): string {
   return `${p.displayPrice} once`;
 }
 
-/** Whether this build can sell at all: the store product on an iPhone. */
-export const canSell = (platform: string): boolean => platform === 'ios';
+/** Whether this build can sell at all: through the App Store on an iPhone, through Google Play on Android. */
+export const canSell = (platform: string): boolean => platform === 'ios' || platform === 'android';

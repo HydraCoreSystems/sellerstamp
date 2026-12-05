@@ -1,10 +1,12 @@
 /**
- * Apple in app purchase, through expo-iap. This is the only file that touches it.
+ * In app purchase through expo-iap: the App Store on an iPhone, Google Play on Android. This is the only
+ * file that touches it.
  *
- * It loads the library only when a purchase is needed, on an iPhone. If the store cannot be reached,
+ * It loads the library only on a platform that can sell. If the store cannot be reached,
  * the seller's count stays as it was and the paywall says so. The free app never waits on the store.
  */
 import { AppState, Platform } from 'react-native';
+import brand from '../core/brand.json';
 import {
   ALL_SKUS,
   LIFETIME_SKU,
@@ -12,12 +14,17 @@ import {
   canSell,
   entitlementFrom,
   isEntitled,
+  isPaid,
   orderPlans,
+  ownedIds,
   readEntitlement,
+  unacknowledged,
   type ActiveSub,
   type Entitlement,
+  type OwnedPurchase,
   type PlanProduct,
 } from '../core/entitlement';
+import { baseOfferToken, purchaseRequest, type PlayOffer } from '../core/purchase';
 import { KEYS, loadJson, saveJson } from './storage';
 
 type Iap = typeof import('expo-iap');
@@ -42,8 +49,11 @@ function remember(e: Entitlement): void {
 async function ask(): Promise<Entitlement> {
   const lib = iap();
   const subs = (await lib.getActiveSubscriptions([...SUBSCRIPTION_SKUS])) as unknown as ActiveSub[];
-  const purchases = (await lib.getAvailablePurchases()) as unknown as { productId: string }[];
-  const e = entitlementFrom(subs, purchases.map((p) => p.productId), Date.now());
+  const purchases = await lib.getAvailablePurchases();
+  for (const purchase of unacknowledged(purchases as unknown as (OwnedPurchase & (typeof purchases)[number])[])) {
+    await lib.finishTransaction({ purchase, isConsumable: false }).catch(() => undefined);
+  }
+  const e = entitlementFrom(subs, ownedIds(purchases as unknown as OwnedPurchase[]), Date.now());
   remember(e);
   return e;
 }
@@ -62,6 +72,8 @@ export function startIap(onChange: (e: Entitlement) => void): () => void {
 
   const updated = iap().purchaseUpdatedListener((purchase) => {
     // A purchase only counts once it is finished. Finishing it is how the store knows it was delivered.
+    // One still waiting for payment is left alone: Play does not allow finishing it yet.
+    if (!isPaid(purchase as unknown as OwnedPurchase)) return;
     iap()
       .finishTransaction({ purchase, isConsumable: false })
       .catch(() => undefined)
@@ -98,19 +110,26 @@ export async function loadPlans(): Promise<Plans> {
   return { products: orderPlans([...subs, ...once].filter((p) => (ALL_SKUS as readonly string[]).includes(p.id))) };
 }
 
-/** Starts a purchase. The answer arrives through the listener started by startIap. */
-export async function buy(sku: string): Promise<void> {
-  const type = sku === LIFETIME_SKU ? 'in-app' : 'subs';
-  await iap().requestPurchase({ request: { apple: { sku } }, type });
+/** The offer token Google Play wants for a plan, read fresh from the store because offers can change. */
+async function playOfferToken(sku: string): Promise<string | null> {
+  const subs = ((await iap().fetchProducts({ skus: [sku], type: 'subs' })) ?? []) as unknown as { id: string; subscriptionOffers?: PlayOffer[] | null }[];
+  return baseOfferToken(subs.find((p) => p.id === sku)?.subscriptionOffers);
 }
 
-/** Asks Apple to bring back earlier purchases, then checks. Returns what is now active. */
+/** Starts a purchase. The answer arrives through the listener started by startIap. */
+export async function buy(sku: string): Promise<void> {
+  const needsOffer = Platform.OS === 'android' && sku !== LIFETIME_SKU;
+  const offerToken = needsOffer ? await playOfferToken(sku) : null;
+  await iap().requestPurchase(purchaseRequest(Platform.OS, sku, offerToken) as Parameters<Iap['requestPurchase']>[0]);
+}
+
+/** Asks the store to bring back earlier purchases, then checks. Returns what is now active. */
 export async function restore(): Promise<Entitlement> {
   await iap().restorePurchases();
   return ask();
 }
 
-/** Opens Apple's page for managing or cancelling a subscription. */
+/** Opens the store's page for managing or cancelling a subscription. Google Play needs the app's package. */
 export async function manage(): Promise<void> {
-  await iap().deepLinkToSubscriptions({});
+  await iap().deepLinkToSubscriptions({ packageNameAndroid: brand.bundleId });
 }
