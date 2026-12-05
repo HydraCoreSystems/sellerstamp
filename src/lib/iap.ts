@@ -8,7 +8,6 @@
 import { AppState, Platform } from 'react-native';
 import brand from '../core/brand.json';
 import {
-  ALL_SKUS,
   LIFETIME_SKU,
   SUBSCRIPTION_SKUS,
   canSell,
@@ -18,6 +17,7 @@ import {
   orderPlans,
   ownedIds,
   readEntitlement,
+  skusFor,
   unacknowledged,
   type ActiveSub,
   type Entitlement,
@@ -53,7 +53,7 @@ async function ask(): Promise<Entitlement> {
   for (const purchase of unacknowledged(purchases as unknown as (OwnedPurchase & (typeof purchases)[number])[])) {
     await lib.finishTransaction({ purchase, isConsumable: false }).catch(() => undefined);
   }
-  const e = entitlementFrom(subs, ownedIds(purchases as unknown as OwnedPurchase[]), Date.now());
+  const e = entitlementFrom(subs, ownedIds(purchases as unknown as OwnedPurchase[], Platform.OS), Date.now());
   remember(e);
   return e;
 }
@@ -106,8 +106,10 @@ export async function loadPlans(): Promise<Plans> {
   const lib = iap();
   await lib.initConnection();
   const subs = ((await lib.fetchProducts({ skus: [...SUBSCRIPTION_SKUS], type: 'subs' })) ?? []) as unknown as PlanProduct[];
-  const once = ((await lib.fetchProducts({ skus: [LIFETIME_SKU], type: 'in-app' })) ?? []) as unknown as PlanProduct[];
-  return { products: orderPlans([...subs, ...once].filter((p) => (ALL_SKUS as readonly string[]).includes(p.id))) };
+  const sold = skusFor(Platform.OS);
+  // The one time product is only asked for where it is sold.
+  const once = sold.includes(LIFETIME_SKU) ? (((await lib.fetchProducts({ skus: [LIFETIME_SKU], type: 'in-app' })) ?? []) as unknown as PlanProduct[]) : [];
+  return { products: orderPlans([...subs, ...once].filter((p) => sold.includes(p.id))) };
 }
 
 /** The offer token Google Play wants for a plan, read fresh from the store because offers can change. */
@@ -118,7 +120,7 @@ async function playOfferToken(sku: string): Promise<string | null> {
 
 /** Starts a purchase. The answer arrives through the listener started by startIap. */
 export async function buy(sku: string): Promise<void> {
-  const needsOffer = Platform.OS === 'android' && sku !== LIFETIME_SKU;
+  const needsOffer = Platform.OS === 'android';
   const offerToken = needsOffer ? await playOfferToken(sku) : null;
   await iap().requestPurchase(purchaseRequest(Platform.OS, sku, offerToken) as Parameters<Iap['requestPurchase']>[0]);
 }

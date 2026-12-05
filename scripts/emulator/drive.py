@@ -212,6 +212,7 @@ def paywall_check():
     note(f'paywall rendered: {"you have used your free stamps" in joined.lower()}')
     note(f'paywall says store unreachable: {"could not be reached" in joined}')
     note(f'paywall names Google Play: {"Google Play account" in joined}; names Apple: {"Apple" in joined}')
+    note(f'paywall mentions a lifetime or one time purchase: {bool(re.search(r"lifetime|pay once|buy it once", joined, re.I))}')
     note(f'paywall shows a price: {bool(re.search(r"[$]\d", joined))}')
     log = adb('logcat', '-d')
     hits = [l for l in log.splitlines() if re.search(r'BillingClient|OpenIap|ExpoIap|Billing(Service|Manager|Helper)', l, re.I)]

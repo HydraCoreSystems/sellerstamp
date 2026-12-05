@@ -16,6 +16,12 @@ export const SUBSCRIPTION_SKUS = [PLAN_ANNUAL, PLAN_MONTHLY] as const;
 export const LIFETIME_SKU = PLAN_LIFETIME;
 export const ALL_SKUS = [PLAN_ANNUAL, PLAN_MONTHLY, PLAN_LIFETIME] as const;
 
+/**
+ * What each store sells. There is no lifetime product on Google Play (ruled December 5, 2026), so
+ * Android asks for, shows, buys and honors the monthly and yearly plans only.
+ */
+export const skusFor = (platform: string): readonly string[] => (platform === 'android' ? SUBSCRIPTION_SKUS : ALL_SKUS);
+
 /** What the app remembers, so the count stays lifted when the phone has no signal. */
 export interface Entitlement {
   /** When the current paid period ends, in milliseconds. Null when there is no subscription. */
@@ -74,8 +80,9 @@ export interface OwnedPurchase {
 /** A pending purchase (Google Play allows paying later, for one) is not paid for yet. */
 export const isPaid = (p: OwnedPurchase): boolean => p.purchaseState !== 'pending';
 
-/** The products the person owns and has paid for. */
-export const ownedIds = (purchases: OwnedPurchase[]): string[] => purchases.filter(isPaid).map((p) => p.productId);
+/** The products this store sells that the person owns and has paid for. */
+export const ownedIds = (purchases: OwnedPurchase[], platform: string): string[] =>
+  purchases.filter((p) => isPaid(p) && skusFor(platform).includes(p.productId)).map((p) => p.productId);
 
 /**
  * Paid purchases of ours that Google Play still waits to hear about. Play refunds a purchase that is not
@@ -83,7 +90,7 @@ export const ownedIds = (purchases: OwnedPurchase[]): string[] => purchases.filt
  * Apple purchases never carry the field, so this is always empty on an iPhone.
  */
 export const unacknowledged = <T extends OwnedPurchase>(purchases: T[]): T[] =>
-  purchases.filter((p) => p.isAcknowledgedAndroid === false && isPaid(p) && (ALL_SKUS as readonly string[]).includes(p.productId));
+  purchases.filter((p) => p.isAcknowledgedAndroid === false && isPaid(p) && skusFor('android').includes(p.productId));
 
 /** The slice of a store product the paywall reads. */
 export interface PlanProduct {

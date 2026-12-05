@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, ScrollView, Text, View } from 'react-native';
-import { PAYWALL, paywallTerms, termsUrl } from '../core/copy';
+import { PAYWALL, paywallBody, paywallTerms, termsUrl } from '../core/copy';
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, planLine, type PlanProduct } from '../core/entitlement';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
@@ -82,7 +82,7 @@ export default function Paywall() {
       <View style={{ height: 120, borderRadius: 6, borderWidth: 1, borderColor: colors.rule, overflow: 'hidden', backgroundColor: colors.stage, marginBottom: 14 }}>
         {strip.uri ? <Image source={{ uri: strip.uri }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : null}
       </View>
-      <Text style={[type.body, { color: colors.gold, marginBottom: 12 }]}>{PAYWALL.body}</Text>
+      <Text style={[type.body, { color: colors.gold, marginBottom: 12 }]}>{paywallBody(Platform.OS)}</Text>
       {tick(PAYWALL.everything)}
       {tick(PAYWALL.kept)}
       <View style={{ height: 8 }} />

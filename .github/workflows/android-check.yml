@@ -79,7 +79,7 @@ jobs:
           PASS="$(openssl rand -hex 16)"
           echo "::add-mask::$PASS"
           keytool -genkeypair -keystore "$RUNNER_TEMP/rehearsal.keystore" -storepass "$PASS" -keypass "$PASS" \
-            -alias rehearsal -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Rehearsal only, not for Play"
+            -alias rehearsal -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Rehearsal only not for Play"
           {
             echo "KEYSTORE_PATH=$RUNNER_TEMP/rehearsal.keystore"
             echo "ANDROID_KEYSTORE_PASSWORD=$PASS"

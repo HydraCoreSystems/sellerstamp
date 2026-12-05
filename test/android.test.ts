@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { paywallTerms, termsUrl } from '../src/core/copy';
-import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, entitlementFrom, ownedIds, unacknowledged, type ActiveSub } from '../src/core/entitlement';
+import { PAYWALL, paywallBody, paywallTerms, termsUrl } from '../src/core/copy';
+import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, entitlementFrom, ownedIds, skusFor, unacknowledged, type ActiveSub } from '../src/core/entitlement';
 import { baseOfferToken, purchaseRequest } from '../src/core/purchase';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
@@ -16,8 +16,11 @@ describe('the purchase request for each store', () => {
     }
   });
 
-  it('sends Google the lifetime unlock as a one time purchase with no offer', () => {
-    expect(purchaseRequest('android', PLAN_LIFETIME)).toEqual({ type: 'in-app', request: { google: { skus: [PLAN_LIFETIME] } } });
+  it('sells the monthly and yearly plans on Google Play and no lifetime product', () => {
+    expect(skusFor('android')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY]);
+    expect(skusFor('ios')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY, PLAN_LIFETIME]);
+    expect(() => purchaseRequest('android', PLAN_LIFETIME)).toThrow();
+    expect(() => purchaseRequest('android', PLAN_LIFETIME, 'token')).toThrow();
   });
 
   it('sends Apple the same request it always has', () => {
@@ -64,17 +67,20 @@ describe('reading a Google Play answer', () => {
     expect(entitlementFrom([], [], NOW)).toEqual({ until: null, lifetime: false });
   });
 
-  it('counts the lifetime unlock only once it is paid for', () => {
-    expect(entitlementFrom([], ownedIds([{ productId: PLAN_LIFETIME, purchaseState: 'purchased' }]), NOW).lifetime).toBe(true);
-    expect(entitlementFrom([], ownedIds([{ productId: PLAN_LIFETIME, purchaseState: 'pending' }]), NOW).lifetime).toBe(false);
+  it('never grants a lifetime unlock on Android, and on an iPhone only once it is paid for', () => {
+    const paid = [{ productId: PLAN_LIFETIME, purchaseState: 'purchased' }];
+    expect(entitlementFrom([], ownedIds(paid, 'android'), NOW).lifetime).toBe(false);
+    expect(entitlementFrom([], ownedIds(paid, 'ios'), NOW).lifetime).toBe(true);
+    expect(entitlementFrom([], ownedIds([{ productId: PLAN_LIFETIME, purchaseState: 'pending' }], 'ios'), NOW).lifetime).toBe(false);
   });
 
   it('finds the paid purchases Play has not been told about, and nothing from Apple', () => {
-    const waiting = { productId: PLAN_LIFETIME, purchaseState: 'purchased', isAcknowledgedAndroid: false };
+    const waiting = { productId: PLAN_ANNUAL, purchaseState: 'purchased', isAcknowledgedAndroid: false };
     expect(
       unacknowledged([
         waiting,
         { productId: PLAN_ANNUAL, purchaseState: 'purchased', isAcknowledgedAndroid: true },
+        { productId: PLAN_LIFETIME, purchaseState: 'purchased', isAcknowledgedAndroid: false },
         { productId: PLAN_MONTHLY, purchaseState: 'pending', isAcknowledgedAndroid: false },
         { productId: 'com.someone.else', purchaseState: 'purchased', isAcknowledgedAndroid: false },
         { productId: PLAN_MONTHLY, purchaseState: 'purchased' },
@@ -91,6 +97,12 @@ describe('the store wording', () => {
     expect(paywallTerms('android')[3]).toBe('Manage or cancel any time in your Google Play account settings.');
     expect(paywallTerms('android').join(' ')).not.toMatch(/Apple/);
     expect(paywallTerms('android').slice(1, 3)).toEqual(paywallTerms('ios').slice(1, 3));
+  });
+
+  it('offers no one time purchase on Android', () => {
+    expect(paywallBody('ios')).toBe(PAYWALL.body);
+    expect(paywallBody('android')).toBe('Your first 30 stamps were free. Keep stamping with a plan. Everything else stays the same.');
+    expect(paywallBody('android')).not.toMatch(/once|lifetime/i);
   });
 
   it('sends each platform to its own store terms', () => {

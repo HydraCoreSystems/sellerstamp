@@ -218,6 +218,10 @@ const STORES = {
 
 const store = (platform: string) => (platform === 'android' ? STORES.google : STORES.apple);
 
+/** The line above the plans. Google Play sells no one time purchase, so Android does not offer one. */
+export const paywallBody = (platform: string): string =>
+  platform === 'android' ? `Your first ${FREE_STAMPS} stamps were free. Keep stamping with a plan. Everything else stays the same.` : PAYWALL.body;
+
 /** The legal lines under the paywall. */
 export const paywallTerms = (platform: string): string[] => [
   `Payment is charged to your ${store(platform).account} at confirmation of purchase.`,
@@ -245,6 +249,6 @@ export function allCopy(): string[] {
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
   [HONESTY, STYLE_NAMES, STYLE_NOTES, FONT_NAMES, STRENGTH_NAMES, CORNER_NAMES, HOME, FIRST_RUN, STUDIO, BATCH, SETTINGS, PAYWALL, ERRORS].forEach(walk);
-  out.push(stampsLine(3, false), stampsLine(3, true), leftLine(1), leftLine(5), ...paywallTerms('ios'), ...paywallTerms('android'));
+  out.push(stampsLine(3, false), stampsLine(3, true), leftLine(1), leftLine(5), ...paywallTerms('ios'), ...paywallTerms('android'), paywallBody('android'));
   return out;
 }
