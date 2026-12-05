@@ -150,32 +150,22 @@ def shot(name):
     return path
 
 
-def keyboard_up():
-    return 'mInputShown=true' in shell('dumpsys input_method')
-
-
-def hide_keyboard():
-    if keyboard_up():
-        shell('input keyevent 4')
-        time.sleep(1)
-
-
 def launch():
     shell(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1')
 
 
 def onboard():
+    # No on screen keyboard (set in main), so the buttons stay where they are. Pressing Back to close a
+    # keyboard that is not there leaves the app.
     launch()
     wait_for('Your name or shop name', 180)
     tap(wait_for('Your name or shop name'))
     shell('input text Fern%sHollow%sPlants')
     time.sleep(1)
-    hide_keyboard()
     tap(scroll_to('Next'))
     tap(wait_for('The room or shop you sell in'))
     shell('input text Hoya%sHangout')
     time.sleep(1)
-    hide_keyboard()
     tap(scroll_to('Next'))
     time.sleep(5)
     shot('01_sample_stamp')
