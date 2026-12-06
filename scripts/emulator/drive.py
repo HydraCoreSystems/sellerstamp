@@ -451,26 +451,84 @@ def run_style(index, style, sheet):
     wait_for('Pick photos')
 
 
-def heic_check():
-    push(['h_heic.heic'])
+HEIC_SOURCES = [  # (label, file, reference, size the stamped copy must have)
+    ('HEIC plain', 'h_heic.heic', 'h_heic_reference.png', (4032, 3024)),
+    ('HEIC rotated', 'r_heic_rotated.heic', 'r_heic_reference.png', (2992, 4000)),
+]
+HEIC_SHEET = []
+
+
+def heic_check(index):
+    """Stamps one HEIC photo, saves it, and checks the saved file's size and which way up it is."""
+    label, file, reference, size = HEIC_SOURCES[index]
+    clear_saved()
+    push([file])
     tap(wait_for('Pick photos'))
-    choose_in_picker(1, 'heic')
+    choose_in_picker(1, f'heic{index}')
     wait_for('Your stamp|Stamp these photos.*', 60)
-    time.sleep(8)
+    time.sleep(12)
     nodes = dump()
-    show_tree(nodes, 'studio with a HEIC photo')
-    shot('heic_studio')
+    show_tree(nodes, f'studio ({label})')
+    note(f'{label}: preview failed message shown: {bool(match(nodes, "Could not make a preview of this photo."))}')
+    preview = shot(f'heic_studio_{index}')
     tap(wait_for(r'Stamp these photos \(\d+\)'))
-    time.sleep(15)
+    wait_for('Save all to Photos', 60)
+    started = time.time()
+    while time.time() < started + 180:
+        nodes = dump()
+        if match(nodes, r'1 of 1 .*') or match(nodes, 'Failed'):
+            break
+        time.sleep(3)
     nodes = dump()
-    show_tree(nodes, 'batch with a HEIC photo')
-    shot('heic_batch')
-    note(f'HEIC photo: done rows {len(match(nodes, "Done"))}, failed rows {len(match(nodes, "Failed"))}')
+    show_tree(nodes, f'batch ({label})')
+    shot(f'heic_batch_{index}')
+    done, failed = len(match(nodes, 'Done')), len(match(nodes, 'Failed'))
+    note(f'{label}: rows done {done}, rows failed {failed}')
+    saved = None
+    if done:
+        tap(wait_for('Save all to Photos'))
+        allow = permission_button('allow', 4)
+        if allow:
+            tap(allow)
+        wait_for('Saved to your photos', 120)
+        time.sleep(3)
+        for p in saved_files():
+            local = f'{OUT}/heic{index}_{os.path.basename(p)}'
+            adb('pull', p, local, check=True)
+            img = Image.open(local)
+            shown = ImageOps.exif_transpose(img)
+            a = Image.open(f'{PHOTOS}/{reference}').convert('RGB').resize((600, 600))
+            diff = ImageChops.difference(a, shown.convert('RGB').resize((600, 600))).convert('L')
+            changed = sum(diff.point(lambda v: 255 if v > 24 else 0).histogram()[255:]) / (600 * 600)
+            note(f'{label}: saved {shown.size[0]}x{shown.size[1]} {img.format} {os.path.getsize(local)} bytes, '
+                 f'expected {size[0]}x{size[1]}, size right {shown.size == size}, pixels changed {changed:.1%}, '
+                 f'upright and stamped {0.004 < changed < 0.2}')
+            saved = shown
+    HEIC_SHEET.append((label, preview, saved))
+    clear_saved()
+    remove(file)
     tap(wait_for('Stamp more photos'))
     wait_for('Pick photos')
-    shell(f'rm -f {PHOTO_DIR}/h_heic.heic')
-    shell('content delete --uri content://media/external/images/media --where "_display_name LIKE \'h_heic%\'"')
-    time.sleep(3)
+
+
+def heic_sheet():
+    if not HEIC_SHEET:
+        return
+    cell = 300
+    img = Image.new('RGB', (cell * 2, (cell + 18) * len(HEIC_SHEET)), (40, 40, 40))
+    d = ImageDraw.Draw(img)
+    for row, (label, preview, saved) in enumerate(HEIC_SHEET):
+        y = row * (cell + 18)
+        d.text((4, y + 3), f'{label}: preview, then the saved file (API {SDK})', fill=(255, 255, 255))
+        screen = Image.open(preview).convert('RGB')
+        top = screen.crop((0, 0, screen.width, int(screen.height * 0.45)))
+        top.thumbnail((cell - 4, cell - 4))
+        img.paste(top, (0, y + 18))
+        if saved:
+            t = saved.convert('RGB')
+            t.thumbnail((cell - 4, cell - 4))
+            img.paste(t, (cell, y + 18))
+    emit('heic_sheet', img, 70)
 
 
 def contact_sheet(sheet):
@@ -505,7 +563,7 @@ def emit(name, img, quality):
 
 
 def screens_sheet():
-    names = ['01_sample_stamp', '02_home', '03_paywall_top', '04_paywall_bottom', 'batch_0', 'permission_denied', 'share_sheet', 'heic_batch']
+    names = ['01_sample_stamp', '02_home', '03_paywall_top', '04_paywall_bottom', 'batch_0', 'permission_denied', 'share_sheet', 'heic_batch_0']
     names += sorted(n[:-4] for n in os.listdir(OUT) if n.startswith(('failed_', 'picker_s0', 'selected_s0', 'heic_studio')))[:12]
     shots = [(n, Image.open(f'{OUT}/{n}.png').convert('RGB')) for n in names if os.path.exists(f'{OUT}/{n}.png')]
     if not shots:
@@ -541,11 +599,14 @@ def main():
     steps = [('onboarding', onboard), ('paywall', paywall_check)]
     mode = os.environ.get('MODE', 'full')
     if mode == 'full':
-        if SDK >= 29:
-            steps.append(('heic', heic_check))
         if SDK > ONE_AT_A_TIME_UP_TO:
             steps.append(('photos', lambda: push([f for f, _ in SOURCES.values()])))
         steps += [(s, lambda i=i, s=s: run_style(i, s, sheet)) for i, s in enumerate(STYLES)]
+        # HEIC comes last, so the first save above still meets the permission question. The JPEGs are taken
+        # away first, so the picker cannot hand over one of them instead.
+        if SDK > ONE_AT_A_TIME_UP_TO:
+            steps.append(('remove jpegs', lambda: [remove(f) for f, _ in SOURCES.values()]))
+        steps += [(label, lambda i=i: heic_check(i)) for i, (label, *_) in enumerate(HEIC_SOURCES)]
     failed = False
     for name, step in steps:
         print(f'=================== {name} {time.strftime("%H:%M:%S")}', flush=True)
@@ -570,6 +631,7 @@ def main():
     print('\n'.join(crashes[:60]))
     if sheet:
         contact_sheet(sheet)
+    heic_sheet()
     screens_sheet()
     print('=================== SUMMARY')
     for line in SUMMARY:

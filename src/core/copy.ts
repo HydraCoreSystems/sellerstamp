@@ -222,11 +222,25 @@ const store = (platform: string) => (platform === 'android' ? STORES.google : ST
 export const paywallBody = (platform: string): string =>
   platform === 'android' ? `Your first ${FREE_STAMPS} stamps were free. Keep stamping with a plan. Everything else stays the same.` : PAYWALL.body;
 
+/**
+ * How each store renews. Apple charges in the 24 hours before a period ends. Google Play charges when the
+ * next period starts, and a plan can be canceled any time before that.
+ */
+const renewalLines = (platform: string): string[] =>
+  platform === 'android'
+    ? [
+        'A subscription renews automatically until you cancel it. Cancel before your next billing period starts to avoid the next charge.',
+        'Your account is charged for renewal at the start of each billing period.',
+      ]
+    : [
+        'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
+        'Your account is charged for renewal within 24 hours before the end of the current period.',
+      ];
+
 /** The legal lines under the paywall. */
 export const paywallTerms = (platform: string): string[] => [
   `Payment is charged to your ${store(platform).account} at confirmation of purchase.`,
-  'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
-  'Your account is charged for renewal within 24 hours before the end of the current period.',
+  ...renewalLines(platform),
   `Manage or cancel any time in your ${store(platform).account} settings.`,
 ];
 

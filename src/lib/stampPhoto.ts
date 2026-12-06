@@ -8,6 +8,7 @@ import { stampText } from '../core/text';
 import { fontFor, measureText } from './fonts';
 import { newId } from './id';
 import { loadLogo, type LoadedLogo } from './logo';
+import { readablePhoto } from './readable';
 
 export interface StampRequest {
   photoUri: string;
@@ -89,7 +90,7 @@ function run(canvas: SkCanvas, ops: Op[], logo: LoadedLogo | null) {
  * pixel size as the photo and is saved as a JPEG. The original is only read, never written.
  */
 export async function stampPhoto(req: StampRequest): Promise<Stamped> {
-  const data = await Skia.Data.fromURI(req.photoUri);
+  const data = await Skia.Data.fromURI(await readablePhoto(req.photoUri));
   const image = Skia.Image.MakeImageFromEncoded(data);
   if (!image) throw new Error('Could not read this photo');
   const w = image.width();

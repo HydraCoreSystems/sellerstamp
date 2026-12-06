@@ -15,8 +15,8 @@ const toPhotos = (assets: ImagePicker.ImagePickerAsset[]): PickedPhoto[] =>
 
 /**
  * Many photos at once from the library, in the order picked. The phone's own picker is used, so no
- * library permission is needed. The compatible mode hands over a JPEG for a HEIC photo at its full
- * pixel size, so every photo format stamps the same way.
+ * library permission is needed. On iPhone the compatible mode hands over a JPEG for a HEIC photo at its
+ * full pixel size. Android hands the HEIC over as it is, and it is converted when it is stamped.
  */
 export async function pickPhotos(): Promise<PickResult> {
   const res = await ImagePicker.launchImageLibraryAsync({

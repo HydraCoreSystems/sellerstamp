@@ -35,4 +35,14 @@ scene(8160, 6120, 'D', (235, 215, 220)).save(f'{OUT}/d_50mp.jpg', quality=90)
 import pillow_heif
 
 pillow_heif.register_heif_opener()
-scene(4032, 3024, 'H', (225, 225, 200)).save(f'{OUT}/h_heic.heic', quality=80)
+plain = scene(4032, 3024, 'H', (225, 225, 200))
+plain.save(f'{OUT}/h_heic.heic', quality=80)
+plain.save(f'{OUT}/h_heic_reference.png')
+# R is built the way an iPhone stores a portrait: pixels sideways, a rotation box (irot) and an EXIF
+# orientation tag that both say how to turn it. A reader that applies both would turn it twice.
+tall = scene(2992, 4000, 'R', (205, 230, 235))
+tall.transpose(Image.Transpose.ROTATE_90).save(f'{OUT}/r_heic_rotated.heic', quality=80, exif=exif.tobytes())
+tall.save(f'{OUT}/r_heic_reference.png')
+with open(f'{OUT}/r_heic_rotated.heic', 'rb') as fh:
+    data = fh.read()
+assert b'irot' in data and b'Exif' in data, 'the rotated HEIC is missing its rotation box or EXIF'

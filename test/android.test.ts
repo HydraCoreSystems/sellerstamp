@@ -96,7 +96,6 @@ describe('the store wording', () => {
     expect(paywallTerms('android')[0]).toBe('Payment is charged to your Google Play account at confirmation of purchase.');
     expect(paywallTerms('android')[3]).toBe('Manage or cancel any time in your Google Play account settings.');
     expect(paywallTerms('android').join(' ')).not.toMatch(/Apple/);
-    expect(paywallTerms('android').slice(1, 3)).toEqual(paywallTerms('ios').slice(1, 3));
   });
 
   it('offers no one time purchase on Android', () => {
@@ -108,5 +107,24 @@ describe('the store wording', () => {
   it('sends each platform to its own store terms', () => {
     expect(termsUrl('ios')).toBe('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/');
     expect(termsUrl('android')).toBe('https://play.google.com/about/play-terms/');
+  });
+});
+
+describe('the renewal lines under the paywall', () => {
+  it('describes how Google Play renews, with no Apple rule', () => {
+    expect(paywallTerms('android')).toEqual([
+      'Payment is charged to your Google Play account at confirmation of purchase.',
+      'A subscription renews automatically until you cancel it. Cancel before your next billing period starts to avoid the next charge.',
+      'Your account is charged for renewal at the start of each billing period.',
+      'Manage or cancel any time in your Google Play account settings.',
+    ]);
+    expect(paywallTerms('android').join(' ')).not.toMatch(/24 hours|Apple/);
+  });
+
+  it('keeps the Apple lines on iPhone', () => {
+    expect(paywallTerms('ios').slice(1, 3)).toEqual([
+      'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
+      'Your account is charged for renewal within 24 hours before the end of the current period.',
+    ]);
   });
 });
