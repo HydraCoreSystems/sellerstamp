@@ -232,9 +232,10 @@ def wait_for_media(files):
     """Waits until the gallery index lists the files, scanning again if needed."""
     listed = ''
     for _ in range(20):
-        listed = shell('content query --uri content://media/external/file --projection _display_name')
+        listed = shell('content query --uri content://media/external/images/media --projection _display_name:mime_type:_size:width')
         missing = [f for f in files if f not in listed]
         if not missing:
+            print(f'gallery index: {listed[:900]}')
             time.sleep(3)
             return
         for f in missing:
@@ -523,7 +524,9 @@ def main():
     shell('settings put global window_animation_scale 0')
     shell('settings put global transition_animation_scale 0')
     shell('settings put global animator_duration_scale 0')
-    shell('settings put secure show_ime_with_hard_keyboard 0')
+    # No on screen keyboard at all: older ones put tips over the buttons. Text is typed through adb.
+    for ime in shell('ime list -s').split():
+        shell(f'ime disable {ime}')
     adb('install', '-r', APK, check=True, timeout=600)
     requested = shell(f'dumpsys package {PKG}')
     note('installed permissions: ' + ', '.join(sorted(set(re.findall(r'(?:android\.permission|com\.android\.vending)\.[A-Z_]+', requested)))))
