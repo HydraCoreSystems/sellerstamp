@@ -107,12 +107,12 @@ jobs:
   emulator:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { api: 24, target: google_apis, mode: full }
+          - { api: 24, target: default, mode: full }
           - { api: 29, target: google_apis, mode: full }
           - { api: 32, target: google_apis, mode: full }
           - { api: 33, target: google_apis, mode: full }

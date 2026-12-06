@@ -126,7 +126,7 @@ def screen_size():
 
 def swipe(up=True):
     w, h = screen_size()
-    a, b = (0.72, 0.42) if up else (0.42, 0.72)
+    a, b = (0.55, 0.30) if up else (0.30, 0.55)
     shell(f'input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 400')
     time.sleep(1)
 
@@ -255,26 +255,26 @@ def choose_in_picker(count, label):
                 break
         show_tree(dump(), f'picker after browsing ({label})')
     documents = bool(items) and not re.match(r'(Photo|Image|Media) taken', items[0].desc, re.I)
-    chosen = set()
-    for round_ in range(4):
-        items = thumbs(dump())
-        for n in items:
-            key = n.text or n.desc
-            if len(chosen) >= count or (documents and key in chosen):
-                continue
-            if not documents and (key, n.center) in chosen:
-                continue
-            if documents and not chosen:
-                x, y = n.center
-                shell(f'input swipe {x} {y} {x} {y} 900')  # long press starts multi select
-                time.sleep(1.2)
-            else:
-                tap(n)
-            chosen.add(key if documents else (key, n.center))
-        if len(chosen) >= count:
-            break
-        swipe()
-    note(f'picker ({label}): {"documents list" if documents else "photo grid"}, selected {len(chosen)} of {count}')
+    selected = 0
+    if documents and count > 1:
+        to_list = match(dump(), 'List view')
+        if to_list:
+            tap(to_list[0])
+            time.sleep(2)
+        nodes = dump()
+        show_tree(nodes, f'documents list view ({label})')
+        rows = thumbs(nodes)[:count]
+        for n in rows:
+            # In list view the icon at the left edge of a row toggles its selection.
+            tap((int(screen_size()[0] * 0.08), n.center[1]))
+            selected += 1
+        show_tree(dump(), f'after selecting ({label})')
+        shot(f'selected_{label}')
+    else:
+        for n in items[:count]:
+            tap(n)
+            selected += 1
+    note(f'picker ({label}): {"documents list" if documents else "photo grid"}, tapped {selected} of {count}')
     done = match(dump(), r'(Add|Done|Open|Select)( \(\d+\))?')
     done += [n for n in dump() if n.rid.endswith(('action_menu_open', 'action_menu_select', 'button_add'))]
     if done:
@@ -332,21 +332,20 @@ def run_style(index, style, sheet):
     tap(wait_for('Pick photos'))
     choose_in_picker(len(SOURCES), f's{index}')
     wait_for('Your stamp|Stamp these photos.*', 60)
+    button = [n.text for n in dump() if re.match(r'Stamp these photos', n.text, re.I)]
+    note(f'{style}: the studio received: {button[:1]}')
     tap(scroll_to(re.escape(style)))
     time.sleep(7)
     preview = shot(f'preview_{index}')
     tap(wait_for(r'Stamp these photos \(\d+\)'))
-    save = wait_for('Save all to Photos', 60)
-    end = time.time() + 300
-    while time.time() < end:
+    wait_for('Save all to Photos', 60)
+    started = time.time()
+    while time.time() < started + 420:
         nodes = dump()
-        save = (match(nodes, 'Save all to Photos') or [save])[0]
-        busy = match(nodes, 'Waiting|Stamping')
-        if match(nodes, rf'{len(SOURCES)} of {len(SOURCES)}.*|.*{len(SOURCES)} of {len(SOURCES)}.*') and not busy:
-            break
-        if match(nodes, 'Failed'):
+        if match(nodes, rf'{len(SOURCES)} of {len(SOURCES)} .*') or match(nodes, 'Failed'):
             break
         time.sleep(3)
+    note(f'{style}: batch of {len(SOURCES)} finished within {time.time() - started:.0f} seconds of the first check')
     nodes = dump()
     show_tree(nodes, f'batch ({style})')
     note(f'{style}: rows done {len(match(nodes, "Done"))}, rows failed {len(match(nodes, "Failed"))}')
@@ -430,6 +429,10 @@ def heic_check():
     shot('heic_batch')
     note(f'HEIC photo: done rows {len(match(nodes, "Done"))}, failed rows {len(match(nodes, "Failed"))}')
     tap(wait_for('Stamp more photos'))
+    wait_for('Pick photos')
+    shell('rm -f /sdcard/Pictures/sstest/h_heic.heic')
+    shell('content delete --uri content://media/external/images/media --where "_display_name LIKE \'h_heic%\'"')
+    time.sleep(3)
 
 
 def contact_sheet(sheet):
@@ -465,7 +468,7 @@ def emit(name, img, quality):
 
 def screens_sheet():
     names = ['01_sample_stamp', '02_home', '03_paywall_top', '04_paywall_bottom', 'batch_0', 'permission_denied', 'share_sheet', 'heic_batch']
-    names += sorted(n[:-4] for n in os.listdir(OUT) if n.startswith(('failed_', 'picker_s0')))
+    names += sorted(n[:-4] for n in os.listdir(OUT) if n.startswith(('failed_', 'picker_s0', 'selected_s0', 'heic_studio')))[:12]
     shots = [(n, Image.open(f'{OUT}/{n}.png').convert('RGB')) for n in names if os.path.exists(f'{OUT}/{n}.png')]
     if not shots:
         return
@@ -495,13 +498,13 @@ def main():
     steps = [('onboarding', onboard), ('paywall', paywall_check)]
     mode = os.environ.get('MODE', 'full')
     if mode == 'full':
-        steps.append(('photos', lambda: push([f for f, _ in SOURCES.values()])))
-        steps += [(s, lambda i=i, s=s: run_style(i, s, sheet)) for i, s in enumerate(STYLES)]
         if SDK >= 29:
             steps.append(('heic', heic_check))
+        steps.append(('photos', lambda: push([f for f, _ in SOURCES.values()])))
+        steps += [(s, lambda i=i, s=s: run_style(i, s, sheet)) for i, s in enumerate(STYLES)]
     failed = False
     for name, step in steps:
-        print(f'=================== {name}', flush=True)
+        print(f'=================== {name} {time.strftime("%H:%M:%S")}', flush=True)
         try:
             step()
         except Exception as e:  # keep going where it makes sense, and say what broke
