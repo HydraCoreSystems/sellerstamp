@@ -68,7 +68,7 @@ jobs:
           try() { # name sha
             echo "--- tag $1 on $2"
             if gh api -i "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$1" -f "sha=$2" 2>&1 | grep -Ei '^(HTTP|x-accepted|x-github-request|\{)' ; then :; fi
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" >/dev/null 2>&1 && echo "(deleted $1)"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" >/dev/null 2>&1 && echo "(deleted $1)" || true
           }
           try tmp-a "$COMMIT"
           try sellerseal-android-1.0.0 "$GITHUB_SHA"
