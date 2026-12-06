@@ -1,0 +1,73 @@
+name: Publish Android release
+
+# Copies the signed bundle from an earlier Android Build (AAB) run to a GitHub Release asset.
+# It does not build, sign or change the file. It stops if the size or sha256 is not the expected one.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Android Build (AAB) run that holds the bundle
+        required: true
+        default: '47604753507'
+      tag:
+        description: Release tag
+        required: true
+        default: sellerseal-android-1.0.0
+      commit:
+        description: Commit the tag points at (the commit that run built)
+        required: true
+        default: 79a495c24e1fae34c4383c5a4ab20eb81ffb2abb
+      size:
+        description: Expected size in bytes
+        required: true
+        default: '114812784'
+      sha256:
+        description: Expected sha256
+        required: true
+        default: b19fd6ccef7338802114a3246b5ab324d2910b4050a16402cd3730166be33004
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sellerseal-android-aab
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: bundle
+
+      - name: Check the file is the expected one
+        env:
+          WANT_SIZE: ${{ inputs.size }}
+          WANT_SHA: ${{ inputs.sha256 }}
+        run: |
+          set -eu
+          ls -l bundle
+          size=$(stat -c %s bundle/sellerseal-1.aab)
+          sha=$(sha256sum bundle/sellerseal-1.aab)
+          sha=${sha%% *}
+          echo "size   $size (expected $WANT_SIZE)"
+          echo "sha256 $sha (expected $WANT_SHA)"
+          if [ "$size" != "$WANT_SIZE" ]; then echo "SIZE DIFFERS, stopping"; exit 1; fi
+          if [ "$sha" != "$WANT_SHA" ]; then echo "SHA256 DIFFERS, stopping"; exit 1; fi
+
+      - name: Create the release with the bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ inputs.commit }}
+          RUN_ID: ${{ inputs.run_id }}
+          SIZE: ${{ inputs.size }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -eu
+          gh release create "$TAG" bundle/sellerseal-1.aab \
+            --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "SellerSeal Android 1.0.0 (versionCode 1)" \
+            --notes "Signed Android App Bundle for Google Play, exactly as built by Actions run $RUN_ID. Not rebuilt or resigned. Size $SIZE bytes. sha256 $SHA."
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[]|[.name,.size]|@tsv)'
