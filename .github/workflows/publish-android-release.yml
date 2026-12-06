@@ -59,6 +59,16 @@ jobs:
           if [ "$size" != "$WANT_SIZE" ]; then echo "SIZE DIFFERS, stopping"; exit 1; fi
           if [ "$sha" != "$WANT_SHA" ]; then echo "SHA256 DIFFERS, stopping"; exit 1; fi
 
+      - name: Create the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0' }}
+          COMMIT: ${{ inputs.commit || '79a495c24e1fae34c4383c5a4ab20eb81ffb2abb' }}
+        run: |
+          set -u
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "tag exists"; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" -q '.ref + " " + .object.sha'
+
       - name: Create the release with the bundle
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,7 +80,7 @@ jobs:
         run: |
           set -eu
           gh release create "$TAG" bundle/sellerseal-1.aab \
-            --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SellerSeal Android 1.0.0 (versionCode 1)" \
             --notes "Signed Android App Bundle for Google Play, exactly as built by Actions run $RUN_ID. Not rebuilt or resigned. Size $SIZE bytes. sha256 $SHA."
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[]|[.name,.size]|@tsv)'
