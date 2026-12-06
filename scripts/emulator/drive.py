@@ -29,6 +29,9 @@ SOURCES = {  # name: (file, size the stamped copy must have)
     'D': ('d_50mp.jpg', (8160, 6120)),
 }
 SUMMARY = []
+# On Android 12 and older the system picker cannot be driven into selecting several files with injected
+# taps, so there each style stamps one photo, taking the four in turn.
+ONE_AT_A_TIME_UP_TO = 32
 
 
 def note(line):
@@ -200,7 +203,7 @@ def paywall_check():
         print('    ' + t)
     joined = ' | '.join(seen)
     note(f'paywall rendered: {"you have used your free stamps" in joined.lower()}')
-    note(f'paywall says store unreachable: {"could not be reached" in joined}')
+    note(f'paywall says store unreachable: {"could not be reached" in joined.lower()}')
     note(f'paywall names Google Play: {"Google Play account" in joined}; names Apple: {"Apple" in joined}')
     note(f'paywall mentions a lifetime or one time purchase: {bool(re.search(r"lifetime|pay once|buy it once", joined, re.I))}')
     note(f'paywall shows a price: {bool(re.search(r"[$]\d", joined))}')
@@ -222,7 +225,28 @@ def push(files):
         adb('push', f'{PHOTOS}/{f}', dest, check=True)
         shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{dest}')
         time.sleep(1)
-    time.sleep(5)
+    wait_for_media(files)
+
+
+def wait_for_media(files):
+    """Waits until the gallery index lists the files, scanning again if needed."""
+    listed = ''
+    for _ in range(20):
+        listed = shell('content query --uri content://media/external/file --projection _display_name')
+        missing = [f for f in files if f not in listed]
+        if not missing:
+            time.sleep(3)
+            return
+        for f in missing:
+            shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/sstest/{f}')
+        time.sleep(3)
+    print(f'gallery index never listed {files}: {listed[:600]}')
+
+
+def remove(name):
+    shell(f'rm -f /sdcard/Pictures/sstest/{name}')
+    shell(f'content delete --uri content://media/external/images/media --where "_display_name=\\\'{name}\\\'"')
+    time.sleep(2)
 
 
 def choose_in_picker(count, label):
@@ -329,8 +353,14 @@ def stamp_difference(saved, name):
 
 
 def run_style(index, style, sheet):
+    wanted = dict(SOURCES)
+    if SDK <= ONE_AT_A_TIME_UP_TO:
+        name = list(SOURCES)[index % len(SOURCES)]
+        wanted = {name: SOURCES[name]}
+        push([SOURCES[name][0]])
+    count = len(wanted)
     tap(wait_for('Pick photos'))
-    choose_in_picker(len(SOURCES), f's{index}')
+    choose_in_picker(count, f's{index}')
     wait_for('Your stamp|Stamp these photos.*', 60)
     button = [n.text for n in dump() if re.match(r'Stamp these photos', n.text, re.I)]
     note(f'{style}: the studio received: {button[:1]}')
@@ -342,10 +372,10 @@ def run_style(index, style, sheet):
     started = time.time()
     while time.time() < started + 420:
         nodes = dump()
-        if match(nodes, rf'{len(SOURCES)} of {len(SOURCES)} .*') or match(nodes, 'Failed'):
+        if match(nodes, rf'{count} of {count} .*') or match(nodes, 'Failed'):
             break
         time.sleep(3)
-    note(f'{style}: batch of {len(SOURCES)} finished within {time.time() - started:.0f} seconds of the first check')
+    note(f'{style}: batch of {count} finished within {time.time() - started:.0f} seconds of the first check')
     nodes = dump()
     show_tree(nodes, f'batch ({style})')
     note(f'{style}: rows done {len(match(nodes, "Done"))}, rows failed {len(match(nodes, "Failed"))}')
@@ -396,7 +426,7 @@ def run_style(index, style, sheet):
         adb('pull', p, local, check=True)
         img = Image.open(local)
         shown = ImageOps.exif_transpose(img)
-        for name, (_, size) in SOURCES.items():
+        for name, (_, size) in wanted.items():
             if shown.size == size:
                 got[name] = shown
                 changed, mean = stamp_difference(shown, name)
@@ -405,10 +435,13 @@ def run_style(index, style, sheet):
                 break
         else:
             note(f'{style}: saved a file of unexpected size {shown.size}: {p}')
-    missing = [n for n in SOURCES if n not in got]
+    missing = [n for n in wanted if n not in got]
     note(f'{style}: {len(paths)} files in DCIM, missing {missing or "none"}')
     sheet.append((style, preview, got))
     clear_saved()
+    if SDK <= ONE_AT_A_TIME_UP_TO:
+        for file, _ in wanted.values():
+            remove(file)
     tap(wait_for('Stamp more photos'))
     wait_for('Pick photos')
 
@@ -500,7 +533,8 @@ def main():
     if mode == 'full':
         if SDK >= 29:
             steps.append(('heic', heic_check))
-        steps.append(('photos', lambda: push([f for f, _ in SOURCES.values()])))
+        if SDK > ONE_AT_A_TIME_UP_TO:
+            steps.append(('photos', lambda: push([f for f, _ in SOURCES.values()])))
         steps += [(s, lambda i=i, s=s: run_style(i, s, sheet)) for i, s in enumerate(STYLES)]
     failed = False
     for name, step in steps:
