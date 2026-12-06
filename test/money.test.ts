@@ -107,9 +107,9 @@ describe('what the seller has paid for', () => {
     expect(planLine({ id: PLAN_LIFETIME, displayPrice: '$39.99' })).toBe('$39.99 once');
   });
 
-  it('sells only on an iPhone', () => {
+  it('sells on an iPhone and on Android, and nowhere else', () => {
     expect(canSell('ios')).toBe(true);
-    expect(canSell('android')).toBe(false);
+    expect(canSell('android')).toBe(true);
     expect(canSell('web')).toBe(false);
   });
 });

@@ -1,0 +1,19 @@
+// Signs the release build with the upload key named by environment variables, so no secret is ever
+// written into the project. Passed to Gradle with -I by the Android Build (AAB) workflow.
+allprojects {
+  afterEvaluate { p ->
+    if (p.plugins.hasPlugin("com.android.application")) {
+      p.android {
+        signingConfigs {
+          upload {
+            storeFile file(System.getenv("KEYSTORE_PATH"))
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+          }
+        }
+        buildTypes { release { signingConfig signingConfigs.upload } }
+      }
+    }
+  }
+}

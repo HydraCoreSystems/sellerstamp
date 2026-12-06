@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { PhotoAdjust } from '../core/adjust';
 import type { BatchItem } from '../core/queue';
 import type { PickedPhoto } from './pick';
+import { forgetReadableCopies } from './readable';
 
 /**
  * The photos being worked on right now: picked, nudged, then stamped. Held in memory only. Picked photos
@@ -30,11 +31,13 @@ export function setSession(patch: Partial<Session>): void {
 }
 
 export function startSession(photos: PickedPhoto[]): void {
+  forgetReadableCopies();
   state = { ...EMPTY, photos };
   listeners.forEach((l) => l());
 }
 
 export function clearSession(): void {
+  forgetReadableCopies();
   state = EMPTY;
   listeners.forEach((l) => l());
 }
