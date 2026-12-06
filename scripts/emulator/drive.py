@@ -245,7 +245,7 @@ def wait_for_media(files):
 
 def remove(name):
     shell(f'rm -f /sdcard/Pictures/sstest/{name}')
-    shell(f'content delete --uri content://media/external/images/media --where "_display_name=\\\'{name}\\\'"')
+    shell(f'content delete --uri content://media/external/images/media --where "_display_name=\'{name}\'"')
     time.sleep(2)
 
 
