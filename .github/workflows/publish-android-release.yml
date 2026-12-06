@@ -59,14 +59,20 @@ jobs:
           if [ "$size" != "$WANT_SIZE" ]; then echo "SIZE DIFFERS, stopping"; exit 1; fi
           if [ "$sha" != "$WANT_SHA" ]; then echo "SHA256 DIFFERS, stopping"; exit 1; fi
 
-      - name: Diagnostic, throwaway tag on the v1-build tip
+      - name: Diagnostic, which part is refused
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || '79a495c24e1fae34c4383c5a4ab20eb81ffb2abb' }}
         run: |
-          set -u
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/tmp-perm-test" -f "sha=45c88d5$(gh api repos/$GITHUB_REPOSITORY/commits/45c88d5 -q .sha | cut -c8-)" -q '"older commit: created " + .ref' && gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/tmp-perm-test" && echo "throwaway tag deleted"
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/tmp-perm-test2" -f "sha=$GITHUB_SHA" -q '"this commit: created " + .ref' && gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/tmp-perm-test2" && echo "throwaway tag 2 deleted"
+          try() { # name sha
+            echo "--- tag $1 on $2"
+            if gh api -i "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$1" -f "sha=$2" 2>&1 | grep -Ei '^(HTTP|x-accepted|x-github-request|\{)' ; then :; fi
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" >/dev/null 2>&1 && echo "(deleted $1)"
+          }
+          try tmp-a "$COMMIT"
+          try sellerseal-android-1.0.0 "$GITHUB_SHA"
+          try tmp-b "45c88d5$(gh api repos/$GITHUB_REPOSITORY/commits/45c88d5 -q .sha | cut -c8-)"
 
       - name: Create the tag
         env:
