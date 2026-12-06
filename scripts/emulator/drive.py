@@ -218,10 +218,14 @@ def paywall_check():
     wait_for('Pick photos')
 
 
+# Where test photos go. main() changes it for Android 10.
+PHOTO_DIR = '/sdcard/Pictures/sstest'
+
+
 def push(files):
-    shell('mkdir -p /sdcard/Pictures/sstest')
+    shell(f'mkdir -p {PHOTO_DIR}')
     for f in files:
-        dest = f'/sdcard/Pictures/sstest/{f}'
+        dest = f'{PHOTO_DIR}/{f}'
         adb('push', f'{PHOTOS}/{f}', dest, check=True)
         shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{dest}')
         time.sleep(1)
@@ -239,13 +243,13 @@ def wait_for_media(files):
             time.sleep(3)
             return
         for f in missing:
-            shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/sstest/{f}')
+            shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{PHOTO_DIR}/{f}')
         time.sleep(3)
     print(f'gallery index never listed {files}: {listed[:600]}')
 
 
 def remove(name):
-    shell(f'rm -f /sdcard/Pictures/sstest/{name}')
+    shell(f'rm -f {PHOTO_DIR}/{name}')
     shell(f'content delete --uri content://media/external/images/media --where "_display_name=\'{name}\'"')
     time.sleep(2)
 
@@ -270,7 +274,7 @@ def choose_in_picker(count, label):
     items = thumbs(nodes)
     if not items:
         # The documents picker can open on an empty list. Browse to Images from its menu.
-        for step in ('Show roots', 'Images', 'sstest|Pictures', 'sstest'):
+        for step in ('Show roots', 'Images|Downloads', 'sstest|Pictures', 'sstest'):
             found = match(dump(), step)
             if found:
                 tap(found[0])
@@ -464,7 +468,7 @@ def heic_check():
     note(f'HEIC photo: done rows {len(match(nodes, "Done"))}, failed rows {len(match(nodes, "Failed"))}')
     tap(wait_for('Stamp more photos'))
     wait_for('Pick photos')
-    shell('rm -f /sdcard/Pictures/sstest/h_heic.heic')
+    shell(f'rm -f {PHOTO_DIR}/h_heic.heic')
     shell('content delete --uri content://media/external/images/media --where "_display_name LIKE \'h_heic%\'"')
     time.sleep(3)
 
@@ -518,8 +522,11 @@ def screens_sheet():
 
 
 def main():
-    global SDK
+    global SDK, PHOTO_DIR
     SDK = int(shell('getprop ro.build.version.sdk').strip())
+    if SDK == 29:
+        # This image's picker shows an empty Recent list and offers only Downloads.
+        PHOTO_DIR = '/sdcard/Download'
     note(f'Android {shell("getprop ro.build.version.release").strip()} (API {SDK}), emulator {shell("getprop ro.product.model").strip()}')
     shell('settings put global window_animation_scale 0')
     shell('settings put global transition_animation_scale 0')
