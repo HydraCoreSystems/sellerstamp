@@ -484,6 +484,11 @@ def heic_check(index):
     shot(f'heic_batch_{index}')
     done, failed = len(match(nodes, 'Done')), len(match(nodes, 'Failed'))
     note(f'{label}: rows done {done}, rows failed {failed}')
+    if failed or SDK == 33:
+        wanted = re.compile(r'hei[fc]|Glide|ImageDecoder|HeifDecoder|skia|codec|manipulat|ExpoModules|ReactNativeJS|OutOfMemory', re.I)
+        lines = [l for l in adb('logcat', '-d', '-t', '6000').splitlines() if wanted.search(l)]
+        print(f'--- log lines about decoding ({label})')
+        print('\n'.join(l[:300] for l in lines[-90:]))
     saved = None
     if done:
         tap(wait_for('Save all to Photos'))
@@ -502,7 +507,7 @@ def heic_check(index):
             changed = sum(diff.point(lambda v: 255 if v > 24 else 0).histogram()[255:]) / (600 * 600)
             note(f'{label}: saved {shown.size[0]}x{shown.size[1]} {img.format} {os.path.getsize(local)} bytes, '
                  f'expected {size[0]}x{size[1]}, size right {shown.size == size}, pixels changed {changed:.1%}, '
-                 f'upright and stamped {0.004 < changed < 0.2}')
+                 f'upright and stamped {0.004 < changed < 0.03}')
             saved = shown
     HEIC_SHEET.append((label, preview, saved))
     clear_saved()
@@ -604,8 +609,8 @@ def main():
         steps += [(s, lambda i=i, s=s: run_style(i, s, sheet)) for i, s in enumerate(STYLES)]
         # HEIC comes last, so the first save above still meets the permission question. The JPEGs are taken
         # away first, so the picker cannot hand over one of them instead.
-        if SDK > ONE_AT_A_TIME_UP_TO:
-            steps.append(('remove jpegs', lambda: [remove(f) for f, _ in SOURCES.values()]))
+        # A style step that failed can leave its JPEG behind, so this runs on every version.
+        steps.append(('remove jpegs', lambda: [remove(f) for f, _ in SOURCES.values()]))
         steps += [(label, lambda i=i: heic_check(i)) for i, (label, *_) in enumerate(HEIC_SOURCES)]
     failed = False
     for name, step in steps:
@@ -628,7 +633,9 @@ def main():
 
     crashes = [l for l in adb('logcat', '-d', '-b', 'crash').splitlines() if PKG in l or 'FATAL' in l]
     note(f'crash log lines naming the app: {len(crashes)}')
-    print('\n'.join(crashes[:60]))
+    if crashes:
+        print('--- crash log')
+        print('\n'.join(l[:300] for l in adb('logcat', '-d', '-b', 'crash').splitlines()[:90]))
     if sheet:
         contact_sheet(sheet)
     heic_sheet()
