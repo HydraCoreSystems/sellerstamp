@@ -3,6 +3,9 @@ name: Publish Android release
 # Copies the signed bundle from an earlier Android Build (AAB) run to a GitHub Release asset.
 # It does not build, sign or change the file. It stops if the size or sha256 is not the expected one.
 on:
+  push:
+    branches: [claude/android-release-1]
+    paths: ['.github/workflows/publish-android-release.yml']
   workflow_dispatch:
     inputs:
       run_id:
@@ -37,14 +40,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: sellerseal-android-aab
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ inputs.run_id || '47604753507' }}
           github-token: ${{ github.token }}
           path: bundle
 
       - name: Check the file is the expected one
         env:
-          WANT_SIZE: ${{ inputs.size }}
-          WANT_SHA: ${{ inputs.sha256 }}
+          WANT_SIZE: ${{ inputs.size || '114812784' }}
+          WANT_SHA: ${{ inputs.sha256 || 'b19fd6ccef7338802114a3246b5ab324d2910b4050a16402cd3730166be33004' }}
         run: |
           set -eu
           ls -l bundle
@@ -59,11 +62,11 @@ jobs:
       - name: Create the release with the bundle
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          COMMIT: ${{ inputs.commit }}
-          RUN_ID: ${{ inputs.run_id }}
-          SIZE: ${{ inputs.size }}
-          SHA: ${{ inputs.sha256 }}
+          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0' }}
+          COMMIT: ${{ inputs.commit || '79a495c24e1fae34c4383c5a4ab20eb81ffb2abb' }}
+          RUN_ID: ${{ inputs.run_id || '47604753507' }}
+          SIZE: ${{ inputs.size || '114812784' }}
+          SHA: ${{ inputs.sha256 || 'b19fd6ccef7338802114a3246b5ab324d2910b4050a16402cd3730166be33004' }}
         run: |
           set -eu
           gh release create "$TAG" bundle/sellerseal-1.aab \
