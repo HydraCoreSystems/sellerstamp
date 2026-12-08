@@ -11,23 +11,23 @@ on:
       run_id:
         description: Android Build (AAB) run that holds the bundle
         required: true
-        default: '47604753507'
+        default: '48086167296'
       tag:
         description: Release tag
         required: true
-        default: sellerseal-android-1.0.0
+        default: sellerseal-android-1.0.0-vc2
       commit:
         description: Commit the tag points at (the commit that run built)
         required: true
-        default: 79a495c24e1fae34c4383c5a4ab20eb81ffb2abb
+        default: d93d8789886daaf141480832c12bc10de694047c
       size:
         description: Expected size in bytes
         required: true
-        default: '114812784'
+        default: '114812892'
       sha256:
         description: Expected sha256
         required: true
-        default: b19fd6ccef7338802114a3246b5ab324d2910b4050a16402cd3730166be33004
+        default: 3e0919a099d20a56c9f7232afedc4f5371736b9b857a95da1ab6a874089345b5
 
 permissions:
   contents: write
@@ -40,19 +40,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: sellerseal-android-aab
-          run-id: ${{ inputs.run_id || '47604753507' }}
+          run-id: ${{ inputs.run_id || '48086167296' }}
           github-token: ${{ github.token }}
           path: bundle
 
       - name: Check the file is the expected one
         env:
-          WANT_SIZE: ${{ inputs.size || '114812784' }}
-          WANT_SHA: ${{ inputs.sha256 || 'b19fd6ccef7338802114a3246b5ab324d2910b4050a16402cd3730166be33004' }}
+          WANT_SIZE: ${{ inputs.size || '114812892' }}
+          WANT_SHA: ${{ inputs.sha256 || '3e0919a099d20a56c9f7232afedc4f5371736b9b857a95da1ab6a874089345b5' }}
         run: |
           set -eu
           ls -l bundle
-          size=$(stat -c %s bundle/sellerseal-1.aab)
-          sha=$(sha256sum bundle/sellerseal-1.aab)
+          size=$(stat -c %s bundle/sellerseal-2.aab)
+          sha=$(sha256sum bundle/sellerseal-2.aab)
           sha=${sha%% *}
           echo "size   $size (expected $WANT_SIZE)"
           echo "sha256 $sha (expected $WANT_SHA)"
@@ -62,18 +62,27 @@ jobs:
       - name: Create the tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0' }}
-          COMMIT: ${{ inputs.commit || '79a495c24e1fae34c4383c5a4ab20eb81ffb2abb' }}
+          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0-vc2' }}
+          COMMIT: ${{ inputs.commit || 'd93d8789886daaf141480832c12bc10de694047c' }}
         run: |
           set -u
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "tag exists"; exit 0; fi
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" -q '.ref + " " + .object.sha'
 
-      - name: Attach the bundle to the existing release
+      - name: Create the release with the bundle
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0' }}
+          TAG: ${{ inputs.tag || 'sellerseal-android-1.0.0-vc2' }}
+          RUN_ID: ${{ inputs.run_id || '48086167296' }}
+          SIZE: ${{ inputs.size || '114812892' }}
+          SHA: ${{ inputs.sha256 || '3e0919a099d20a56c9f7232afedc4f5371736b9b857a95da1ab6a874089345b5' }}
         run: |
           set -eu
-          gh release upload "$TAG" bundle/sellerseal-1.aab --repo "$GITHUB_REPOSITORY"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[]|[.name,.size]|@tsv)'
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" bundle/sellerseal-2.aab --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" bundle/sellerseal-2.aab --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "SellerSeal Android 1.0.0 (versionCode 2)" \
+              --notes "Signed Android App Bundle with the privacy policy link in Settings and on the paywall, exactly as built by Actions run $RUN_ID. Not rebuilt or resigned. Not submitted to any store. Size $SIZE bytes. sha256 $SHA."
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets -q '.url, (.assets[]|[.name,.size,.digest]|@tsv)'
