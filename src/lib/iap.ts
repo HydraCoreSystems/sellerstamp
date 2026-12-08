@@ -133,5 +133,5 @@ export async function restore(): Promise<Entitlement> {
 
 /** Opens the store's page for managing or cancelling a subscription. Google Play needs the app's package. */
 export async function manage(): Promise<void> {
-  await iap().deepLinkToSubscriptions({ packageNameAndroid: brand.bundleId });
+  await iap().deepLinkToSubscriptions({ packageNameAndroid: brand.androidPackage });
 }

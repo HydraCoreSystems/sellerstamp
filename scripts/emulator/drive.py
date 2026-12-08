@@ -20,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageOps, ImageStat
 
 APK, PHOTOS, OUT = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
-PKG = json.load(open('src/core/brand.json'))['bundleId']
+PKG = json.load(open('src/core/brand.json'))['androidPackage']
 STYLES = ['Wax Seal', 'Bottom band', 'Top band', 'Across', 'Corner mark', 'Tiled', 'Badge']
 SOURCES = {  # name: (file, size the stamped copy must have)
     'A': ('a_landscape.jpg', (4032, 3024)),

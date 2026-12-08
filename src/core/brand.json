@@ -3,6 +3,7 @@
   "slug": "sellerseal",
   "scheme": "sellerseal",
   "bundleId": "com.gatheringmoss.sellerseal",
+  "androidPackage": "com.gatheringmoss.sellersealapp",
   "productPrefix": "com.gatheringmoss.sellerseal",
   "workingName": true,
   "privacyUrl": ""

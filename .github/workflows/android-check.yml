@@ -97,7 +97,7 @@ jobs:
           curl -sSL --fail -o "$RUNNER_TEMP/bundletool.jar" \
             "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
           npx expo config --type public --json > "$RUNNER_TEMP/config.json"
-          PACKAGE="$(node -p 'require("./src/core/brand.json").bundleId')"
+          PACKAGE="$(node -p 'require("./src/core/brand.json").androidPackage')"
           VERSION_CODE="$(node -p 'require(process.env.RUNNER_TEMP + "/config.json").android.versionCode')"
           VERSION_NAME="$(node -p 'require(process.env.RUNNER_TEMP + "/config.json").version')"
           echo "REHEARSAL bundle signed with a throwaway key"

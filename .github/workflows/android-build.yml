@@ -77,8 +77,8 @@ jobs:
               process.exit(1);
             }
             fs.appendFileSync(process.env.GITHUB_ENV,
-              "PACKAGE=" + brand.bundleId + "\nVERSION_CODE=" + c.android.versionCode + "\nVERSION_NAME=" + c.version + "\nAPP_SLUG=" + brand.slug + "\n");
-            console.log("package", brand.bundleId, "versionCode", c.android.versionCode, "versionName", c.version);
+              "PACKAGE=" + brand.androidPackage + "\nVERSION_CODE=" + c.android.versionCode + "\nVERSION_NAME=" + c.version + "\nAPP_SLUG=" + brand.slug + "\n");
+            console.log("package", brand.androidPackage, "versionCode", c.android.versionCode, "versionName", c.version);
           '
 
       - name: Expo prebuild (Android, clean)
