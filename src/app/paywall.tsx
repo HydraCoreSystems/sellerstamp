@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
 import { buy, iapAvailable, loadPlans, restore } from '../lib/iap';
 import { useSampleStamp } from '../lib/useSampleStamp';
+import brand from '../core/brand.json';
 import { Button, Panel, Row, Rule, SCREEN_PAD, SealMark, Section, Spinner, Wordmark, colors, face, type } from '../ui/kit';
 
 const NAMES: Record<string, string> = { [PLAN_ANNUAL]: PAYWALL.annual, [PLAN_MONTHLY]: PAYWALL.monthly, [PLAN_LIFETIME]: PAYWALL.lifetime };
@@ -117,6 +118,7 @@ export default function Paywall() {
           <Text key={t} style={{ fontFamily: face.regular, fontSize: 11, color: colors.gold, lineHeight: 16, marginBottom: 4 }}>{t}</Text>
         ))}
         <Button title={PAYWALL.termsLink} kind="quiet" onPress={() => void Linking.openURL(termsUrl(Platform.OS))} />
+        {brand.privacyUrl ? <Button title={PAYWALL.privacyLink} kind="quiet" onPress={() => void Linking.openURL(brand.privacyUrl)} /> : null}
       </View>
     </ScrollView>
   );

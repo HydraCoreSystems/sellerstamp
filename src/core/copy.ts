@@ -168,7 +168,7 @@ export const SETTINGS = {
   planNone: 'No plan. Your free stamps are counted above.',
   seePlans: 'See plans',
   storeDown: 'The store could not be reached. Try again in a moment.',
-  privacyLink: 'Read the privacy page',
+  privacyLink: 'Privacy Policy',
   honestyTitle: 'What a stamp does',
   profile: 'About you',
   sellerName: 'Your name or shop name',
@@ -207,6 +207,7 @@ export const PAYWALL = {
   storeDown: 'The store could not be reached. Your stamps are safe. Try again in a moment.',
   tryAgain: 'Try again',
   termsLink: 'Terms of use',
+  privacyLink: 'Privacy Policy',
   restore: 'Restore purchases',
 };
 
