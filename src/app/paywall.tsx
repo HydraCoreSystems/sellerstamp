@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, ScrollView, Text, View } from 'react-native';
-import { PAYWALL, paywallBody, paywallTerms, termsUrl } from '../core/copy';
+import { PAYWALL, paywallBody, paywallTerms, paywallTitle, termsUrl } from '../core/copy';
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, planLine, type PlanProduct } from '../core/entitlement';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
@@ -77,12 +77,13 @@ export default function Paywall() {
     <ScrollView contentContainerStyle={{ padding: SCREEN_PAD, paddingBottom: 40 + insets.bottom }}>
       <View style={{ alignItems: 'center' }}>
         <SealMark size={96} />
-        <Wordmark size={22} style={{ marginTop: 6, textAlign: 'center' }}>{PAYWALL.title}</Wordmark>
+        <Wordmark size={22} style={{ marginTop: 6, textAlign: 'center' }}>{paywallTitle(app.left)}</Wordmark>
       </View>
       <Rule />
       <View style={{ height: 120, borderRadius: 6, borderWidth: 1, borderColor: colors.rule, overflow: 'hidden', backgroundColor: colors.stage, marginBottom: 14 }}>
         {strip.uri ? <Image source={{ uri: strip.uri }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : null}
       </View>
+      {process.env.EXPO_PUBLIC_LAYOUT_PROOF === '1' ? <Text style={[type.bodySemi, { color: colors.danger, marginBottom: 10 }]}>LAYOUT PROOF. Prices below are placeholders, not from the store.</Text> : null}
       <Text style={[type.body, { color: colors.gold, marginBottom: 12 }]}>{paywallBody(Platform.OS)}</Text>
       {tick(PAYWALL.everything)}
       {tick(PAYWALL.kept)}

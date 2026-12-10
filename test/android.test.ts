@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PAYWALL, paywallBody, paywallTerms, termsUrl } from '../src/core/copy';
+import brand from '../src/core/brand.json';
+import { PAYWALL, STYLE_NAMES, allCopy, paywallBody, paywallTerms, paywallTitle, termsUrl } from '../src/core/copy';
+import { FREE_STAMPS } from '../src/core/counter';
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, entitlementFrom, ownedIds, skusFor, unacknowledged, type ActiveSub } from '../src/core/entitlement';
 import { baseOfferToken, purchaseRequest } from '../src/core/purchase';
 
@@ -126,5 +128,42 @@ describe('the renewal lines under the paywall', () => {
       'A subscription renews automatically unless it is turned off at least 24 hours before the end of the current period.',
       'Your account is charged for renewal within 24 hours before the end of the current period.',
     ]);
+  });
+});
+
+describe('what Android shows a seller (retention brief, wave 1)', () => {
+  const all = allCopy().join('\n');
+
+  it('names no number of styles, and the app has exactly the seven it lists', () => {
+    expect(Object.keys(STYLE_NAMES)).toHaveLength(7);
+    expect(all).not.toMatch(/\b(six|seven|five|eight|\d+)\s+(stamp\s+)?styles\b/i);
+  });
+
+  it('calls the free stamps used only when none are left', () => {
+    expect(paywallTitle(0)).toBe('You have used your free stamps');
+    expect(paywallTitle(1)).toBe('Choose a plan');
+    expect(paywallTitle(30)).toBe('Choose a plan');
+  });
+
+  it('keeps every Android paywall line free of Apple, lifetime and one time words', () => {
+    const lines = [paywallBody('android'), ...paywallTerms('android'), PAYWALL.everything, PAYWALL.kept, paywallTitle(0), paywallTitle(30)].join('\n');
+    expect(lines).not.toMatch(/apple|app store|lifetime|buy it once|pay once|24 hours/i);
+    expect(lines).toMatch(/Google Play/);
+  });
+
+  it('keeps the Android package apart from the iOS bundle id and the product ids', () => {
+    expect(brand.androidPackage).toBe('com.gatheringmoss.sellersealapp');
+    expect(brand.bundleId).toBe('com.gatheringmoss.sellerseal');
+    expect(PLAN_MONTHLY).toBe('com.gatheringmoss.sellerseal.monthly');
+    expect(PLAN_ANNUAL).toBe('com.gatheringmoss.sellerseal.annual');
+    expect(skusFor('android')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY]);
+  });
+
+  it('has a privacy link to show on Settings and on the paywall', () => {
+    expect(brand.privacyUrl).toMatch(/^https:\/\/gatheringmoss\.shop\/pages\/sellerseal-privacy-policy$/);
+  });
+
+  it('keeps the free count at 30', () => {
+    expect(FREE_STAMPS).toBe(30);
   });
 });

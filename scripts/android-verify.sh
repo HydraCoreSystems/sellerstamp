@@ -74,6 +74,16 @@ else
   fail "no JS bundle in base/assets"
 fi
 
+echo "--- content of the finished bundle"
+if [ -f "$TMP/js.bin" ]; then
+  # Hermes keeps string literals as plain text, so these are read straight from the shipped JavaScript.
+  has() { LC_ALL=C grep -a -c -F -- "$1" "$TMP/js.bin" || true; }
+  for NEEDLE in "com.gatheringmoss.sellerseal" ".monthly" ".annual" "gatheringmoss.shop/pages/sellerseal-privacy-policy" "Google Play account"; do
+    if [ "$(has "$NEEDLE")" -gt 0 ]; then echo "present:     $NEEDLE"; else fail "bundle does not contain: $NEEDLE"; fi
+  done
+  if [ "$(has "LAYOUT PROOF")" -gt 0 ]; then fail "layout proof code is inside this bundle"; else echo "absent:      layout proof code"; fi
+fi
+
 echo "--- signing"
 jarsigner -verify "$AAB" > "$TMP/verify.txt" 2>&1 || true
 if grep -q '^jar verified' "$TMP/verify.txt"; then echo "signature:   verified"; else fail "signature did not verify"; fi

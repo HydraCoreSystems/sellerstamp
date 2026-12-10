@@ -9,6 +9,8 @@ import { AppState, Platform } from 'react-native';
 import brand from '../core/brand.json';
 import {
   LIFETIME_SKU,
+  PLAN_ANNUAL,
+  PLAN_MONTHLY,
   SUBSCRIPTION_SKUS,
   canSell,
   entitlementFrom,
@@ -103,6 +105,12 @@ export interface Plans {
 
 /** The plans with the store's own prices. Throws when the store cannot be reached. */
 export async function loadPlans(): Promise<Plans> {
+  // Layout proof builds only: made with EXPO_PUBLIC_LAYOUT_PROOF=1 to photograph the paywall on an
+  // emulator that has no store. The shipped build is made without it, and the bundle check fails if
+  // this branch survives into it.
+  if (process.env.EXPO_PUBLIC_LAYOUT_PROOF === '1') {
+    return { products: [{ id: PLAN_ANNUAL, displayPrice: '$29.99' }, { id: PLAN_MONTHLY, displayPrice: '$4.99' }] };
+  }
   const lib = iap();
   await lib.initConnection();
   const subs = ((await lib.fetchProducts({ skus: [...SUBSCRIPTION_SKUS], type: 'subs' })) ?? []) as unknown as PlanProduct[];

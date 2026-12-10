@@ -195,6 +195,7 @@ export const leftLine = (left: number): string => (left === Infinity ? 'No limit
 
 export const PAYWALL = {
   title: 'You have used your free stamps',
+  titleOpen: 'Choose a plan',
   body: `Your first ${FREE_STAMPS} stamps were free. Keep stamping with a plan, or buy it once. Everything else stays the same.`,
   payOnce: 'Pay once',
   everything: 'Every style, setting and save works the same, free or not.',
@@ -218,6 +219,9 @@ const STORES = {
 } as const;
 
 const store = (platform: string) => (platform === 'android' ? STORES.google : STORES.apple);
+
+/** The paywall heading. The free stamps are only called used when none are left. */
+export const paywallTitle = (left: number): string => (left > 0 ? PAYWALL.titleOpen : PAYWALL.title);
 
 /** The line above the plans. Google Play sells no one time purchase, so Android does not offer one. */
 export const paywallBody = (platform: string): string =>
