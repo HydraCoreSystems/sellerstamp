@@ -36,7 +36,7 @@ def main():
     drive.tap(drive.scroll_to('See plans'))
     # Give the store its time. The real build never gets a price on an emulator, so it settles on the
     # "could not be reached" message. The proof build shows its placeholder prices at once.
-    want = r'\$29\.99' if LABEL == 'proof' else r'could not be reached'
+    want = r'.*\$29\.99.*' if LABEL == 'proof' else r'.*could not be reached.*'
     drive.wait_for(want, 90)
     time.sleep(2)
     frames = []
