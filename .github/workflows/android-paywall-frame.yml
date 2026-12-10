@@ -7,6 +7,11 @@ name: Android Paywall Frame (emulator, no secrets)
 # is never used for Play.
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/android-retention-1]
+    paths:
+      - .github/workflows/android-paywall-frame.yml
+      - scripts/emulator/paywall_frame.py
 
 permissions:
   contents: read
