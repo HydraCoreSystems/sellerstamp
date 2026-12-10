@@ -11,25 +11,25 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SHA: 0af35ab249bf5ba9252753f41442a15995e9859c
-      TAG: sellerseal-android-1.0.0-sellersealapp
+      SHA: cb2b7c61cf5a1c8be8945471bd7b242e8a77dc18
+      TAG: sellerseal-android-1.0.0-vc3-held
     steps:
       - name: Fetch the new bundle and the previous one
         run: |
           set -euo pipefail
-          gh run download 48067779689 -n sellerseal-android-aab -D new
-          gh release download sellerseal-android-1.0.0 -p sellerseal-1.aab -D old
-      - name: Check, compare signers, publish
+          gh run download 48576944315 -n sellerseal-android-aab -D new
+          gh release download sellerseal-android-1.0.0-sellersealapp -p sellerseal-1.aab -D old
+      - name: Check, compare signers, hold as a draft
         run: |
           set -euo pipefail
           grep -qx 'AAB CHECK: PASS' new/android-verify.txt
           grep -Eq '^package: +com\.gatheringmoss\.sellersealapp$' new/android-verify.txt
-          grep -Eq '^versionName: +1\.0\.0$' new/android-verify.txt
+          grep -Eq '^versionCode: +3$' new/android-verify.txt
           fp() { keytool -printcert -jarfile "$1" | grep -m1 'SHA256:' | awk '{print $2}'; }
-          NEW="$(fp new/sellerseal-1.aab)"; OLD="$(fp old/sellerseal-1.aab)"
+          NEW="$(fp new/sellerseal-3.aab)"; OLD="$(fp old/sellerseal-1.aab)"
           test -n "$NEW" && test "$NEW" = "$OLD"
-          SIZE="$(stat -c %s new/sellerseal-1.aab)"; SUM="$(sha256sum new/sellerseal-1.aab | cut -d' ' -f1)"
-          gh release create "$TAG" new/sellerseal-1.aab --target "$SHA" --title "SellerSeal Android 1.0.0 (com.gatheringmoss.sellersealapp)" \
-            --notes "Android app bundle for package com.gatheringmoss.sellersealapp, built from commit ${SHA:0:7} (run 48067779689). Asset: sellerseal-1.aab, $SIZE bytes, sha256 $SUM."
+          SIZE="$(stat -c %s new/sellerseal-3.aab)"; SUM="$(sha256sum new/sellerseal-3.aab | cut -d' ' -f1)"
+          gh release create "$TAG" new/sellerseal-3.aab --draft --target "$SHA" --title "SellerSeal Android 1.0.0 version code 3 (HELD for the desk)" \
+            --notes "Held for the desk. Not submitted anywhere. Package com.gatheringmoss.sellersealapp, version code 3, built from ${SHA:0:7} (run 48576944315). Asset: sellerseal-3.aab, $SIZE bytes, sha256 $SUM."
           echo "::notice title=signer::SHA256 $NEW matches the previous bundle"
-          echo "::notice title=check::$(tr '\n' ';' < new/android-verify.txt)"
+          echo "::notice title=asset::$SIZE $SUM"
