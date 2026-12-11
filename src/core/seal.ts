@@ -103,7 +103,8 @@ export function buildSeal(i: PlanInput): Op[] {
   ring(0.47, d.textColor, 0.5, 0.014);
 
   const name = upper(d.customText.trim() || text.name || text.main);
-  const room = upper(d.roomName || '');
+  // The design's own room first, then the room from the seller's profile, as every other style does.
+  const room = upper(d.roomName || text.room || '');
   const hasRoom = room !== '' && !d.customText.trim();
   const size0 = radius * 0.27;
 

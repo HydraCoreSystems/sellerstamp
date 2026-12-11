@@ -76,6 +76,8 @@ export interface StampText {
   name: string;
   /** Everything after the name: room, number, optional date. Empty when the seller wrote their own main line. */
   detail: string;
+  /** The room or shop name alone, from the design or the profile. */
+  room?: string;
   /** The shortest honest mark: the name, or the room when there is no name. */
   short: string;
 }
@@ -92,6 +94,7 @@ export function stampText(w: StampWords): StampText {
     second: w.secondLine.trim(),
     name,
     detail: custom ? '' : detail,
+    room: w.roomName.trim(),
     short: name || w.roomName.trim(),
   };
 }

@@ -12,6 +12,7 @@ import {
   STYLES,
   chooseDesign,
   duplicateDesign,
+  controlsFor,
   newDesign,
   removeDesign,
   saveDesign,
@@ -178,8 +179,22 @@ export default function Studio() {
   };
 
   const sampleLine = draft.customText.trim() || [app.profile.sellerName, draft.roomName || app.profile.roomName].filter(Boolean).join('  \u00B7  ');
-  const repeating = draft.style === 'across' || draft.style === 'tiled' || draft.style === 'waxSeal';
-  const cornerStyle = draft.style === 'corner' || draft.style === 'badge' || draft.style === 'waxSeal';
+  const ctl = controlsFor(draft.style, draft.badge.on);
+  const hiddenNames = (
+    [
+      [ctl.customText, STUDIO.customText],
+      [ctl.date, STUDIO.showDate],
+      [ctl.bold, STUDIO.bold],
+      [ctl.strength, STUDIO.strength],
+      [ctl.bandColor, STUDIO.bandColor],
+      [ctl.spacing, STUDIO.spacing],
+      [ctl.angle, STUDIO.angle],
+      [ctl.corner, STUDIO.corner],
+      [ctl.logo, STUDIO.logo],
+    ] as [boolean, string][]
+  )
+    .filter(([on]) => !on)
+    .map(([, name]) => name.toLowerCase());
 
   const previewPanel = (
       <View style={[{ height: 236, margin: 16, marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, shadow.card]}>
@@ -237,14 +252,18 @@ export default function Studio() {
             </View>
           )}
           <Text style={type.secondary}>{STYLE_NOTES[draft.style]}</Text>
+          {hiddenNames.length ? <Text style={[type.small, { marginTop: 6 }]}>{STUDIO.notUsed(hiddenNames)}</Text> : null}
         </Section>
 
         <Section title={STUDIO.words}>
-          <Field label={STUDIO.customText} hint={STUDIO.customHint} value={draft.customText} maxLength={LIMITS.customMain} onChangeText={(t) => update({ customText: t })} />
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={type.bodySemi}>{STUDIO.showDate}</Text>
-            <Toggle value={draft.showDate} onValueChange={(v) => update({ showDate: v })} label={STUDIO.showDate} />
-          </Row>
+          {ctl.customText ? <Field label={STUDIO.customText} hint={STUDIO.customHint} value={draft.customText} maxLength={LIMITS.customMain} onChangeText={(t) => update({ customText: t })} /> : null}
+          {ctl.date ? (
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text style={type.bodySemi}>{STUDIO.showDate}</Text>
+              <Toggle value={draft.showDate} onValueChange={(v) => update({ showDate: v })} label={STUDIO.showDate} />
+            </Row>
+          ) : null}
+          {!ctl.customText && !ctl.date ? <Text style={type.secondary}>{STUDIO.wordsFromProfile}</Text> : null}
         </Section>
 
         <Section title={STUDIO.look}>
@@ -257,26 +276,32 @@ export default function Studio() {
           <Text style={{ fontSize: 20, color: colors.ivory, marginBottom: 14, fontWeight: draft.bold ? '700' : '400' }} numberOfLines={1}>
             {sampleLine}
           </Text>
-          <Row style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-            <Text style={type.bodySemi}>{STUDIO.bold}</Text>
-            <Toggle value={draft.bold} onValueChange={(v) => update({ bold: v })} label={STUDIO.bold} />
-          </Row>
+          {ctl.bold ? (
+            <Row style={{ justifyContent: 'space-between', marginBottom: 14 }}>
+              <Text style={type.bodySemi}>{STUDIO.bold}</Text>
+              <Toggle value={draft.bold} onValueChange={(v) => update({ bold: v })} label={STUDIO.bold} />
+            </Row>
+          ) : null}
           <Swatches label={STUDIO.textColor} value={draft.textColor} onChange={(c) => update({ textColor: c })} />
-          <Swatches label={STUDIO.bandColor} value={draft.bandColor} onChange={(c) => update({ bandColor: c })} />
-          <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.strength}</Text>
-          <Row style={{ flexWrap: 'wrap' }}>
-            {STRENGTHS.map((s) => (
-              <Chip key={s} title={STRENGTH_NAMES[s]} active={draft.strength === s} onPress={() => update({ strength: s })} />
-            ))}
-          </Row>
+          {ctl.bandColor ? <Swatches label={STUDIO.bandColor} value={draft.bandColor} onChange={(c) => update({ bandColor: c })} /> : null}
+          {ctl.strength ? (
+            <>
+              <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.strength}</Text>
+              <Row style={{ flexWrap: 'wrap' }}>
+                {STRENGTHS.map((s) => (
+                  <Chip key={s} title={STRENGTH_NAMES[s]} active={draft.strength === s} onPress={() => update({ strength: s })} />
+                ))}
+              </Row>
+            </>
+          ) : null}
         </Section>
 
         <Section title={STUDIO.sliders}>
           <Slider label={STUDIO.size} value={draft.size} {...RANGES.size} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update({ size: v })} />
-          <Slider label={STUDIO.spacing} value={draft.spacing} {...RANGES.spacing} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update({ spacing: v })} />
+          {ctl.spacing ? <Slider label={STUDIO.spacing} value={draft.spacing} {...RANGES.spacing} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update({ spacing: v })} /> : null}
           <Slider label={STUDIO.opacity} value={draft.opacity} {...RANGES.opacity} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update({ opacity: v })} />
-          {repeating ? <Slider label={STUDIO.angle} value={draft.angle} {...RANGES.angle} format={(v) => `${Math.round(v)} degrees`} onChange={(v) => update({ angle: v })} /> : null}
-          {cornerStyle ? (
+          {ctl.angle ? <Slider label={STUDIO.angle} value={draft.angle} {...RANGES.angle} format={(v) => `${Math.round(v)} degrees`} onChange={(v) => update({ angle: v })} /> : null}
+          {ctl.corner ? (
             <>
               <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.corner}</Text>
               <Row style={{ flexWrap: 'wrap' }}>
@@ -288,6 +313,7 @@ export default function Studio() {
           ) : null}
         </Section>
 
+        {ctl.logo ? (
         <Section title={STUDIO.logo}>
           <Row style={{ flexWrap: 'wrap' }}>
             <Chip title={STUDIO.logoOff} active={draft.logoMode === 'off'} onPress={() => update({ logoMode: 'off' })} />
@@ -300,29 +326,30 @@ export default function Studio() {
             {draft.logoFile ? <Button title={STUDIO.logoRemove} kind="quiet" onPress={removeLogo} /> : null}
           </Row>
         </Section>
+        ) : null}
 
-        {draft.style !== 'badge' ? (
+        {ctl.badgeSwitch || ctl.badgeWords ? (
           <Section title={STUDIO.badge}>
-            <Row style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-              <Text style={type.bodySemi}>{STUDIO.badgeOn}</Text>
-              <Toggle value={draft.badge.on} onValueChange={(v) => update({ badge: { ...draft.badge, on: v } })} label={STUDIO.badgeOn} />
-            </Row>
-            {draft.badge.on ? (
+            {ctl.badgeSwitch ? (
+              <Row style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+                <Text style={type.bodySemi}>{STUDIO.badgeOn}</Text>
+                <Toggle value={draft.badge.on} onValueChange={(v) => update({ badge: { ...draft.badge, on: v } })} label={STUDIO.badgeOn} />
+              </Row>
+            ) : null}
+            {ctl.badgeWords ? (
               <>
                 <Field label={STUDIO.badgeWords} hint={STUDIO.badgeHint} value={draft.badge.text} maxLength={LIMITS.badge} onChangeText={(t) => update({ badge: { ...draft.badge, text: t } })} />
-                <Row style={{ flexWrap: 'wrap' }}>
-                  {CORNERS.map((c) => (
-                    <Chip key={c} title={CORNER_NAMES[c]} active={draft.badge.corner === c} onPress={() => update({ badge: { ...draft.badge, corner: c } })} />
-                  ))}
-                </Row>
+                {draft.style !== 'badge' ? (
+                  <Row style={{ flexWrap: 'wrap' }}>
+                    {CORNERS.map((c) => (
+                      <Chip key={c} title={CORNER_NAMES[c]} active={draft.badge.corner === c} onPress={() => update({ badge: { ...draft.badge, corner: c } })} />
+                    ))}
+                  </Row>
+                ) : null}
               </>
             ) : null}
           </Section>
-        ) : (
-          <Section title={STUDIO.badge}>
-            <Field label={STUDIO.badgeWords} hint={STUDIO.badgeHint} value={draft.badge.text} maxLength={LIMITS.badge} onChangeText={(t) => update({ badge: { ...draft.badge, text: t } })} />
-          </Section>
-        )}
+        ) : null}
 
         {hasPhotos ? (
           <Section title={STUDIO.thisPhoto} hint={STUDIO.thisPhotoHint}>

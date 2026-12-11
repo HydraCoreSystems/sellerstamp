@@ -78,6 +78,8 @@ export const FIRST_RUN = {
 };
 
 export const STUDIO = {
+  notUsed: (names: string[]) => `This style does not use: ${names.join(', ')}.`,
+  wordsFromProfile: 'This style uses the words from your profile.',
   title: 'Your stamp',
   designs: 'Your designs',
   sliders: 'Size and feel',

@@ -5,7 +5,7 @@ import { Alert, Image, Linking, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import brand from '../core/brand.json';
 import { CORNER_NAMES, SETTINGS, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, stampsLine } from '../core/copy';
-import { CORNERS, STRENGTHS, STYLES, withStyle } from '../core/design';
+import { CORNERS, STRENGTHS, STYLES, controlsFor, withStyle } from '../core/design';
 import { LIMITS } from '../core/text';
 import { useApp } from '../lib/app';
 import { iapAvailable, manage, restore } from '../lib/iap';
@@ -18,6 +18,7 @@ export default function Settings() {
   const [note, setNote] = useState<string | null>(null);
   const p = app.profile;
   const d = app.design;
+  const ctl = controlsFor(d.style, d.badge.on);
   const strip = useSampleStamp(d, p, { maxSide: 700, frame: [1200, 420] });
 
   const doRestore = async () => {
@@ -55,18 +56,26 @@ export default function Settings() {
           ))}
         </Row>
         <Text style={[type.secondary, { marginBottom: 10 }]}>{STYLE_NOTES[d.style]}</Text>
-        <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.strength}</Text>
-        <Row style={{ flexWrap: 'wrap' }}>
-          {STRENGTHS.map((s) => (
-            <Chip key={s} title={STRENGTH_NAMES[s]} active={d.strength === s} onPress={() => app.saveOne({ ...d, strength: s })} />
-          ))}
-        </Row>
-        <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.corner}</Text>
-        <Row style={{ flexWrap: 'wrap' }}>
-          {CORNERS.map((c) => (
-            <Chip key={c} title={CORNER_NAMES[c]} active={d.corner === c} onPress={() => app.saveOne({ ...d, corner: c })} />
-          ))}
-        </Row>
+        {ctl.strength ? (
+          <>
+            <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.strength}</Text>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {STRENGTHS.map((s) => (
+                <Chip key={s} title={STRENGTH_NAMES[s]} active={d.strength === s} onPress={() => app.saveOne({ ...d, strength: s })} />
+              ))}
+            </Row>
+          </>
+        ) : null}
+        {ctl.corner ? (
+          <>
+            <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.corner}</Text>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {CORNERS.map((c) => (
+                <Chip key={c} title={CORNER_NAMES[c]} active={d.corner === c} onPress={() => app.saveOne({ ...d, corner: c })} />
+              ))}
+            </Row>
+          </>
+        ) : null}
         <Button title={SETTINGS.moreOptions} kind="secondary" onPress={() => router.push('/studio')} />
       </Section>
 
