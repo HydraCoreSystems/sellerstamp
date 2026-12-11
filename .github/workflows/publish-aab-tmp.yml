@@ -11,25 +11,25 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SHA: bd238cf40fea526b07ae0302b6e904b17222b721
-      TAG: sellerseal-android-1.0.0-vc4-held
+      SHA: b8914bf42406a434cab0cdb5fa7ad7d990016f84
+      TAG: sellerseal-android-1.0.0-vc8-held
     steps:
       - name: Fetch the new bundle and the previous one
         run: |
           set -euo pipefail
-          gh run download 48798866455 -n sellerseal-android-aab -D new
+          gh run download 48854199604 -n sellerseal-android-aab -D new
           gh release download sellerseal-android-1.0.0-sellersealapp -p sellerseal-1.aab -D old
       - name: Check, compare signers, hold as a draft
         run: |
           set -euo pipefail
           grep -qx 'AAB CHECK: PASS' new/android-verify.txt
           grep -Eq '^package: +com\.gatheringmoss\.sellersealapp$' new/android-verify.txt
-          grep -Eq '^versionCode: +4$' new/android-verify.txt
+          grep -Eq '^versionCode: +8$' new/android-verify.txt
           fp() { keytool -printcert -jarfile "$1" | grep -m1 'SHA256:' | awk '{print $2}'; }
-          NEW="$(fp new/sellerseal-4.aab)"; OLD="$(fp old/sellerseal-1.aab)"
+          NEW="$(fp new/sellerseal-8.aab)"; OLD="$(fp old/sellerseal-1.aab)"
           test -n "$NEW" && test "$NEW" = "$OLD"
-          SIZE="$(stat -c %s new/sellerseal-4.aab)"; SUM="$(sha256sum new/sellerseal-4.aab | cut -d' ' -f1)"
-          gh release create "$TAG" new/sellerseal-4.aab --draft --target "$SHA" --title "SellerSeal Android 1.0.0 version code 4 (HELD for the desk, fixes build)" \
-            --notes "Held for the desk. Not submitted anywhere. Package com.gatheringmoss.sellersealapp, version code 4, built from ${SHA:0:7} (run 48798866455). Asset: sellerseal-4.aab, $SIZE bytes, sha256 $SUM."
+          SIZE="$(stat -c %s new/sellerseal-8.aab)"; SUM="$(sha256sum new/sellerseal-8.aab | cut -d' ' -f1)"
+          gh release create "$TAG" new/sellerseal-8.aab --draft --target "$SHA" --title "SellerSeal Android 1.0.0 version code 8 (HELD for the desk, specimen fix)" \
+            --notes "Held for the desk. Not submitted anywhere. Package com.gatheringmoss.sellersealapp, version code 8, built from ${SHA:0:7} (run 48854199604). Asset: sellerseal-8.aab, $SIZE bytes, sha256 $SUM."
           echo "::notice title=signer::SHA256 $NEW matches the previous bundle"
           echo "::notice title=asset::$SIZE $SUM"
