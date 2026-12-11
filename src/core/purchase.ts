@@ -15,11 +15,13 @@ export interface PlayOffer {
 /**
  * The token of the plan's own base price. In expo-iap the base plan is the offer whose id is the base
  * plan id. Trials and discounts carry their own offer id, and the paywall shows the base price, so the
- * base plan is the one to buy. Null when Play sent no usable offer.
+ * base plan is the one to buy. Null when Play sent no matching base offer, and then the plan cannot be bought.
  */
 export function baseOfferToken(offers: PlayOffer[] | null | undefined): string | null {
   const usable = (offers ?? []).filter((o) => !!o.offerTokenAndroid);
-  const base = usable.find((o) => o.id === o.basePlanIdAndroid) ?? usable[0];
+  // Only the plan's own base offer is bought. A trial or discount offer is never picked by default,
+  // because the screen sells the base price.
+  const base = usable.find((o) => o.id === o.basePlanIdAndroid);
   return base?.offerTokenAndroid ?? null;
 }
 
@@ -36,4 +38,25 @@ export function purchaseRequest(platform: string, sku: string, offerToken?: stri
   if (!skusFor(platform).includes(sku)) throw new Error('Google Play does not sell this product');
   if (!offerToken) throw new Error('Google Play sent no offer for this plan');
   return { type: 'subs', request: { google: { skus: [sku], subscriptionOffers: [{ sku, offerToken }] } } };
+}
+
+/** What a purchase error from the store means to the seller. None of these is a store failure except `store`. */
+export type PurchaseOutcome = 'canceled' | 'declined' | 'pending' | 'owned' | 'store';
+
+export function classifyPurchaseError(code: string | null | undefined): PurchaseOutcome {
+  switch (code) {
+    case 'user-cancelled':
+      return 'canceled';
+    case 'deferred-payment':
+    case 'pending':
+      return 'pending';
+    case 'already-owned':
+      return 'owned';
+    case 'purchase-error':
+    case 'item-unavailable':
+    case 'user-error':
+      return 'declined';
+    default:
+      return 'store';
+  }
 }

@@ -76,13 +76,13 @@ describe('what the seller has paid for', () => {
       { productId: PLAN_ANNUAL, isActive: false, expirationDateIOS: NOW + 900 * DAY },
       { productId: 'com.someone.else', isActive: true, expirationDateIOS: NOW + 999 * DAY },
     ];
-    expect(entitlementFrom(subs, [], NOW)).toEqual({ until: NOW + 300 * DAY, lifetime: false });
-    expect(entitlementFrom([{ productId: PLAN_ANNUAL, isActive: true, expirationDateIOS: NOW - DAY }], [], NOW)).toEqual({ until: null, lifetime: false });
-    expect(entitlementFrom([], [], NOW)).toEqual({ until: null, lifetime: false });
+    expect(entitlementFrom(subs, [], NOW)).toMatchObject({ until: NOW + 300 * DAY, lifetime: false, open: false });
+    expect(entitlementFrom([{ productId: PLAN_ANNUAL, isActive: true, expirationDateIOS: NOW - DAY }], [], NOW)).toMatchObject({ until: null, lifetime: false, open: false });
+    expect(entitlementFrom([], [], NOW)).toMatchObject({ until: null, lifetime: false, open: false });
   });
 
-  it('counts an active plan with no date for one day, then asks again', () => {
-    expect(entitlementFrom([{ productId: PLAN_MONTHLY, isActive: true }], [], NOW)).toEqual({ until: NOW + DAY, lifetime: false });
+  it('keeps an active plan with no date open, with no one day expiry', () => {
+    expect(entitlementFrom([{ productId: PLAN_MONTHLY, isActive: true }], [], NOW)).toMatchObject({ until: null, open: true });
   });
 
   it('sees the lifetime unlock among what the person owns, and only that product', () => {
@@ -91,9 +91,9 @@ describe('what the seller has paid for', () => {
   });
 
   it('survives storage and ignores junk', () => {
-    expect(readEntitlement({ until: 5, lifetime: true })).toEqual({ until: 5, lifetime: true });
-    expect(readEntitlement(null)).toEqual({ until: null, lifetime: false });
-    expect(readEntitlement({ until: 'x', lifetime: 'yes' })).toEqual({ until: null, lifetime: false });
+    expect(readEntitlement({ until: 5, lifetime: true })).toMatchObject({ until: 5, lifetime: true, open: false });
+    expect(readEntitlement(null)).toMatchObject({ until: null, lifetime: false, open: false });
+    expect(readEntitlement({ until: 'x', lifetime: 'yes' })).toMatchObject({ until: null, lifetime: false, open: false });
   });
 
   it('shows yearly first, then monthly, then lifetime, and drops products it does not know', () => {

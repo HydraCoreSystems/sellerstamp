@@ -16,7 +16,7 @@ import {
   entitlementFrom,
   isEntitled,
   isPaid,
-  orderPlans,
+  plansFrom,
   ownedIds,
   readEntitlement,
   skusFor,
@@ -26,7 +26,7 @@ import {
   type OwnedPurchase,
   type PlanProduct,
 } from '../core/entitlement';
-import { baseOfferToken, purchaseRequest, type PlayOffer } from '../core/purchase';
+import { baseOfferToken, classifyPurchaseError, purchaseRequest, type PlayOffer, type PurchaseOutcome } from '../core/purchase';
 import { KEYS, loadJson, saveJson } from './storage';
 
 type Iap = typeof import('expo-iap');
@@ -50,6 +50,8 @@ function remember(e: Entitlement): void {
 /** Asks the store what is active and what is owned outright. Throws when the store cannot be reached. */
 async function ask(): Promise<Entitlement> {
   const lib = iap();
+  // No connection is no answer. It must never read as "nothing is active".
+  if (!(await lib.initConnection())) throw new Error('store not connected');
   const subs = (await lib.getActiveSubscriptions([...SUBSCRIPTION_SKUS])) as unknown as ActiveSub[];
   const purchases = await lib.getAvailablePurchases();
   for (const purchase of unacknowledged(purchases as unknown as (OwnedPurchase & (typeof purchases)[number])[])) {
@@ -75,13 +77,16 @@ export function startIap(onChange: (e: Entitlement) => void): () => void {
   const updated = iap().purchaseUpdatedListener((purchase) => {
     // A purchase only counts once it is finished. Finishing it is how the store knows it was delivered.
     // One still waiting for payment is left alone: Play does not allow finishing it yet.
-    if (!isPaid(purchase as unknown as OwnedPurchase)) return;
+    if (!isPaid(purchase as unknown as OwnedPurchase, Platform.OS)) return;
     iap()
       .finishTransaction({ purchase, isConsumable: false })
       .catch(() => undefined)
       .then(sync);
   });
-  const failed = iap().purchaseErrorListener(() => undefined);
+  const failed = iap().purchaseErrorListener((err) => {
+    const outcome = classifyPurchaseError((err as { code?: string } | null)?.code);
+    outcomeListeners.forEach((l) => l(outcome));
+  });
   const awake = AppState.addEventListener('change', (s) => {
     if (s === 'active') sync();
   });
@@ -99,6 +104,17 @@ export function startIap(onChange: (e: Entitlement) => void): () => void {
   };
 }
 
+const outcomeListeners = new Set<(o: PurchaseOutcome) => void>();
+
+/** Hears how a purchase attempt ended when it did not succeed: canceled, declined, pending or already owned. */
+export function onPurchaseOutcome(cb: (o: PurchaseOutcome) => void): () => void {
+  outcomeListeners.add(cb);
+  return () => void outcomeListeners.delete(cb);
+}
+
+/** The store sent nothing usable for a plan. The paywall treats it as a store failure with Try again. */
+export class StoreProblem extends Error {}
+
 export interface Plans {
   products: PlanProduct[];
 }
@@ -112,12 +128,14 @@ export async function loadPlans(): Promise<Plans> {
     return { products: [{ id: PLAN_ANNUAL, displayPrice: '$29.99' }, { id: PLAN_MONTHLY, displayPrice: '$4.99' }] };
   }
   const lib = iap();
-  await lib.initConnection();
+  if (!(await lib.initConnection())) throw new StoreProblem('store not connected');
   const subs = ((await lib.fetchProducts({ skus: [...SUBSCRIPTION_SKUS], type: 'subs' })) ?? []) as unknown as PlanProduct[];
   const sold = skusFor(Platform.OS);
   // The one time product is only asked for where it is sold.
   const once = sold.includes(LIFETIME_SKU) ? (((await lib.fetchProducts({ skus: [LIFETIME_SKU], type: 'in-app' })) ?? []) as unknown as PlanProduct[]) : [];
-  return { products: orderPlans([...subs, ...once].filter((p) => sold.includes(p.id))) };
+  const plans = plansFrom([...subs, ...once], Platform.OS);
+  if (!plans.ok) throw new StoreProblem(`store sent no plans (${plans.problem})`);
+  return { products: plans.products };
 }
 
 /** The offer token Google Play wants for a plan, read fresh from the store because offers can change. */
@@ -126,10 +144,14 @@ async function playOfferToken(sku: string): Promise<string | null> {
   return baseOfferToken(subs.find((p) => p.id === sku)?.subscriptionOffers);
 }
 
+/** Google Play has no base offer for this plan right now, so it cannot be bought. */
+export class NoOffer extends Error {}
+
 /** Starts a purchase. The answer arrives through the listener started by startIap. */
 export async function buy(sku: string): Promise<void> {
   const needsOffer = Platform.OS === 'android';
   const offerToken = needsOffer ? await playOfferToken(sku) : null;
+  if (needsOffer && !offerToken) throw new NoOffer();
   await iap().requestPurchase(purchaseRequest(Platform.OS, sku, offerToken) as Parameters<Iap['requestPurchase']>[0]);
 }
 

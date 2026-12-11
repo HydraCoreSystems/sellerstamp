@@ -24,7 +24,7 @@ export default function Settings() {
     try {
       const e = await restore();
       app.setEntitlement(e);
-      setNote(e.lifetime || e.until ? SETTINGS.restored : SETTINGS.nothingToRestore);
+      setNote(e.lifetime || e.open || e.until ? SETTINGS.restored : SETTINGS.nothingToRestore);
     } catch {
       setNote(SETTINGS.storeDown);
     }
@@ -79,10 +79,11 @@ export default function Settings() {
         <Text style={[type.body, { marginBottom: 10 }]}>
           {app.entitlement.lifetime ? SETTINGS.lifetimeOwned : app.unlimited ? SETTINGS.planActive : SETTINGS.planNone}
         </Text>
+        {app.entitlement.verifiedAt ? <Text style={[type.small, { marginBottom: 10 }]}>{`${SETTINGS.planChecked}: ${new Date(app.entitlement.verifiedAt).toLocaleDateString()}`}</Text> : null}
         {!app.unlimited ? <Button title={SETTINGS.seePlans} onPress={() => router.push('/paywall')} style={{ marginBottom: 8 }} /> : null}
         {iapAvailable() ? (
           <>
-            {app.entitlement.until && !app.entitlement.lifetime ? <Button title={SETTINGS.manage} kind="secondary" onPress={() => void manage().catch(() => Alert.alert(SETTINGS.storeDown))} style={{ marginBottom: 8 }} /> : null}
+            {(app.entitlement.until || app.entitlement.open) && !app.entitlement.lifetime ? <Button title={SETTINGS.manage} kind="secondary" onPress={() => void manage().catch(() => Alert.alert(SETTINGS.storeDown))} style={{ marginBottom: 8 }} /> : null}
             <Button title={SETTINGS.restore} kind="quiet" onPress={() => void doRestore()} />
             {note ? <Text style={[type.secondary, { marginTop: 6 }]}>{note}</Text> : null}
           </>

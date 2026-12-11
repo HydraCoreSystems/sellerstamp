@@ -40,7 +40,8 @@ describe('the purchase request for each store', () => {
       { id: 'yearly', basePlanIdAndroid: 'yearly', offerTokenAndroid: 'base' },
     ];
     expect(baseOfferToken(offers)).toBe('base');
-    expect(baseOfferToken([offers[0]])).toBe('trial');
+    // Only the matched base offer is ever bought. A lone trial is not a fallback.
+    expect(baseOfferToken([offers[0]])).toBeNull();
     expect(baseOfferToken([])).toBeNull();
     expect(baseOfferToken(undefined)).toBeNull();
   });
@@ -60,13 +61,13 @@ describe('reading a Google Play answer', () => {
     transactionId: 'GPA.0000',
   };
 
-  it('counts an active plan for a day from the last time Play was asked', () => {
-    expect(entitlementFrom([sub], [], NOW)).toEqual({ until: NOW + DAY, lifetime: false });
-    expect(entitlementFrom([{ ...sub, expirationDateIOS: null }], [], NOW)).toEqual({ until: NOW + DAY, lifetime: false });
+  it('keeps an active plan open until Play clearly says it is not active', () => {
+    expect(entitlementFrom([sub], [], NOW)).toEqual({ until: null, lifetime: false, open: true, verifiedAt: NOW });
+    expect(entitlementFrom([{ ...sub, expirationDateIOS: null }], [], NOW)).toEqual({ until: null, lifetime: false, open: true, verifiedAt: NOW });
   });
 
   it('ends the plan once Play lists nothing', () => {
-    expect(entitlementFrom([], [], NOW)).toEqual({ until: null, lifetime: false });
+    expect(entitlementFrom([], [], NOW)).toEqual({ until: null, lifetime: false, open: false, verifiedAt: NOW });
   });
 
   it('never grants a lifetime unlock on Android, and on an iPhone only once it is paid for', () => {

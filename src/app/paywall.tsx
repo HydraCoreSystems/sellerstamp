@@ -5,7 +5,7 @@ import { PAYWALL, paywallBody, paywallTerms, paywallTitle, termsUrl } from '../c
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, planLine, type PlanProduct } from '../core/entitlement';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
-import { buy, iapAvailable, loadPlans, restore } from '../lib/iap';
+import { NoOffer, buy, iapAvailable, loadPlans, onPurchaseOutcome, restore } from '../lib/iap';
 import { useSampleStamp } from '../lib/useSampleStamp';
 import brand from '../core/brand.json';
 import { Button, Panel, Row, Rule, SCREEN_PAD, SealMark, Section, Spinner, Wordmark, colors, face, type } from '../ui/kit';
@@ -22,6 +22,7 @@ export default function Paywall() {
   const [plans, setPlans] = useState<PlanProduct[] | null>(null);
   const [down, setDown] = useState(false);
   const [working, setWorking] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
   const strip = useSampleStamp(app.design, app.profile, { maxSide: 800, frame: [1200, 410] });
 
   const load = useCallback(() => {
@@ -39,6 +40,17 @@ export default function Paywall() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading plans on open is the point of this effect
   useEffect(load, [load]);
 
+  // How a purchase attempt ended when it did not succeed. None of these is a store failure.
+  useEffect(
+    () =>
+      onPurchaseOutcome((o) => {
+        setWorking(false);
+        if (o === 'store') setDown(true);
+        else setMsg(o === 'canceled' ? PAYWALL.canceled : o === 'pending' ? PAYWALL.pending : o === 'owned' ? PAYWALL.owned : PAYWALL.declined);
+      }),
+    [],
+  );
+
   // The moment a purchase goes through, the count is lifted and the screen closes by itself.
   useEffect(() => {
     if (app.unlimited) router.back();
@@ -46,10 +58,12 @@ export default function Paywall() {
 
   const choose = async (sku: string) => {
     setWorking(true);
+    setMsg(null);
     try {
       await buy(sku);
-    } catch {
-      setDown(true);
+    } catch (e) {
+      if (e instanceof NoOffer) setMsg(PAYWALL.noOffer);
+      else setDown(true);
     } finally {
       setWorking(false);
     }
@@ -57,8 +71,11 @@ export default function Paywall() {
 
   const doRestore = async () => {
     setWorking(true);
+    setMsg(null);
     try {
-      app.setEntitlement(await restore());
+      const e = await restore();
+      app.setEntitlement(e);
+      setMsg(e.lifetime || e.open || e.until ? PAYWALL.restored : PAYWALL.nothingToRestore);
     } catch {
       setDown(true);
     } finally {
@@ -95,6 +112,7 @@ export default function Paywall() {
           <Button title={PAYWALL.tryAgain} kind="secondary" onPress={load} />
         </Section>
       ) : null}
+      {msg ? <Text accessibilityLiveRegion="polite" style={[type.bodySemi, { color: colors.foil, marginBottom: 10 }]}>{msg}</Text> : null}
       {plans?.map((p) => {
         const lifetime = p.id === PLAN_LIFETIME;
         return (

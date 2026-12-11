@@ -28,21 +28,35 @@ export interface Entitlement {
   until: number | null;
   /** True once the lifetime unlock has been bought. It never ends. */
   lifetime: boolean;
+  /**
+   * True when the store last said a plan is active but gave no end date, which is every Google Play plan.
+   * Access then stays on until the store clearly says the plan is no longer active. It does not lapse
+   * just because the phone has been offline for a while.
+   */
+  open?: boolean;
+  /** When the store last gave a clear answer, in milliseconds. Null when it never has. */
+  verifiedAt?: number | null;
 }
 
-export const NO_ENTITLEMENT: Entitlement = { until: null, lifetime: false };
+export const NO_ENTITLEMENT: Entitlement = { until: null, lifetime: false, open: false, verifiedAt: null };
 
 export function isEntitled(e: Entitlement | null | undefined, now: number): boolean {
   if (!e) return false;
   if (e.lifetime === true) return true;
+  if (e.open === true) return true;
   return typeof e.until === 'number' && Number.isFinite(e.until) && e.until > now;
 }
 
+/** True when the entitlement rests on an active plan the store has not put an end date on. */
+export const hasPlan = (e: Entitlement | null | undefined): boolean => !!e && !e.lifetime && (e.open === true || typeof e.until === 'number');
+
 export function readEntitlement(raw: unknown): Entitlement {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { until?: unknown; lifetime?: unknown };
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { until?: unknown; lifetime?: unknown; open?: unknown; verifiedAt?: unknown };
   return {
     until: typeof r.until === 'number' && Number.isFinite(r.until) ? r.until : null,
     lifetime: r.lifetime === true,
+    open: r.open === true,
+    verifiedAt: typeof r.verifiedAt === 'number' && Number.isFinite(r.verifiedAt) ? r.verifiedAt : null,
   };
 }
 
@@ -54,19 +68,21 @@ export interface ActiveSub {
   expirationDateIOS?: number | null;
 }
 
-const DAY = 86_400_000;
-
-/** Works out the entitlement from the store's active subscriptions and the products the person owns outright. */
+/**
+ * Works out the entitlement from a clear answer from the store: its active subscriptions and the products
+ * the person owns outright. A plan with an end date counts until then. A plan with no date (every Google
+ * Play plan) counts as open, and stays open until a later clear answer says it is not active. Call this
+ * only with a real answer. A store that could not be reached gives no answer and changes nothing.
+ */
 export function entitlementFrom(subs: ActiveSub[], owned: string[], now: number): Entitlement {
   let until = 0;
+  let open = false;
   for (const s of subs) {
     if (!s.isActive || !(SUBSCRIPTION_SKUS as readonly string[]).includes(s.productId)) continue;
-    // An active plan with no date from the store counts for a day, then is asked about again.
-    // This is every Google Play plan: Play lists a plan as active only while it is paid for.
-    const end = typeof s.expirationDateIOS === 'number' && s.expirationDateIOS > 0 ? s.expirationDateIOS : now + DAY;
-    until = Math.max(until, end);
+    if (typeof s.expirationDateIOS === 'number' && s.expirationDateIOS > 0) until = Math.max(until, s.expirationDateIOS);
+    else open = true;
   }
-  return { until: until > now ? until : null, lifetime: owned.includes(LIFETIME_SKU) };
+  return { until: until > now ? until : null, lifetime: owned.includes(LIFETIME_SKU), open, verifiedAt: now };
 }
 
 /** The slice of a store purchase this app reads. */
@@ -77,12 +93,17 @@ export interface OwnedPurchase {
   isAcknowledgedAndroid?: boolean | null;
 }
 
-/** A pending purchase (Google Play allows paying later, for one) is not paid for yet. */
-export const isPaid = (p: OwnedPurchase): boolean => p.purchaseState !== 'pending';
+/**
+ * Only a purchase in the purchased state is paid for. On Google Play a pending, unknown or missing state
+ * is not paid. Apple purchases keep the earlier rule (anything but pending), so an existing buyer on an
+ * iPhone is never locked out by a state word this code does not know.
+ */
+export const isPaid = (p: OwnedPurchase, platform: string = 'android'): boolean =>
+  platform === 'android' ? p.purchaseState === 'purchased' : p.purchaseState !== 'pending';
 
 /** The products this store sells that the person owns and has paid for. */
 export const ownedIds = (purchases: OwnedPurchase[], platform: string): string[] =>
-  purchases.filter((p) => isPaid(p) && skusFor(platform).includes(p.productId)).map((p) => p.productId);
+  purchases.filter((p) => isPaid(p, platform) && skusFor(platform).includes(p.productId)).map((p) => p.productId);
 
 /**
  * Paid purchases of ours that Google Play still waits to hear about. Play refunds a purchase that is not
@@ -90,7 +111,7 @@ export const ownedIds = (purchases: OwnedPurchase[], platform: string): string[]
  * Apple purchases never carry the field, so this is always empty on an iPhone.
  */
 export const unacknowledged = <T extends OwnedPurchase>(purchases: T[]): T[] =>
-  purchases.filter((p) => p.isAcknowledgedAndroid === false && isPaid(p) && skusFor('android').includes(p.productId));
+  purchases.filter((p) => p.isAcknowledgedAndroid === false && isPaid(p, 'android') && skusFor('android').includes(p.productId));
 
 /** The slice of a store product the paywall reads. */
 export interface PlanProduct {
@@ -98,9 +119,22 @@ export interface PlanProduct {
   displayPrice: string;
 }
 
-/** Plans in the order the paywall shows them. Anything else the store sends is dropped. */
+/** Plans in the order the paywall shows them. Anything else the store sends is dropped, and a repeat is kept once. */
 export function orderPlans<T extends { id: string }>(products: T[]): T[] {
   return (ALL_SKUS as readonly string[]).map((id) => products.find((p) => p.id === id)).filter((p): p is T => !!p);
+}
+
+export type PlansResult<T> = { ok: true; products: T[] } | { ok: false; problem: 'empty' | 'unpriced' };
+
+/**
+ * Turns the store's product list into the plans to show for one platform. An empty list, or a list with
+ * nothing this app sells, is a store failure and not an empty paywall. A product with no price is not shown.
+ */
+export function plansFrom<T extends { id: string; displayPrice?: string | null }>(raw: T[] | null | undefined, platform: string): PlansResult<T & { displayPrice: string }> {
+  const sold = skusFor(platform);
+  const priced = (raw ?? []).filter((p) => sold.includes(p.id) && typeof p.displayPrice === 'string' && p.displayPrice.trim() !== '') as (T & { displayPrice: string })[];
+  if (priced.length === 0) return { ok: false, problem: (raw ?? []).length === 0 ? 'empty' : 'unpriced' };
+  return { ok: true, products: orderPlans(priced) };
 }
 
 /** What a plan costs, in words. */
