@@ -135,6 +135,25 @@ describe('gallery save', () => {
     expect(again.failed).toEqual([]);
     expect(x.roll).toHaveLength(3);
   });
+  it('does not touch the gallery when the pre-save ledger write is refused', async () => {
+    const x = ports({});
+    const l = done(3);
+    const r = await saveCopies(l, { ...x.p, persist: () => false });
+    expect(r.storageFailed).toBe(true);
+    expect(r.failed).toEqual(unsavedCopies(l));
+    expect(x.roll).toEqual([]);
+  });
+
+  it('stops on a refused completion write and retries without placing the same copy twice', async () => {
+    const x = ports({});
+    const r = await saveCopies(done(3), { ...x.p, persist: (l) => l.saving ? x.p.persist(l) : false });
+    expect(r.storageFailed).toBe(true);
+    expect(x.roll).toEqual(['file:///stamped/0.jpg']);
+    expect(maybeSaved(x.writes[0])).toEqual(['file:///stamped/0.jpg']);
+    const retry = await saveCopies(r.ledger, x.p);
+    expect(retry.storageFailed).toBeUndefined();
+    expect(x.roll).toEqual(['file:///stamped/0.jpg', 'file:///stamped/1.jpg', 'file:///stamped/2.jpg']);
+  });
   it('a refused permission saves nothing and says whether asking again is possible', async () => {
     const x = ports({ granted: false });
     const r = await saveCopies(done(2), x.p);

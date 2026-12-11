@@ -1,5 +1,7 @@
 # SellerSeal Android fixes 1
 
+Superseded by the [version code 7 build report](android-vc7.md). This report records the historical version code 4 bundle.
+
 Written December 11, 2026. SellerSeal is in review. It is not live. Nothing here was submitted. No console and no Play listing was touched. The desk owns the listing and the audit. The builder does not grade this fix.
 
 The App Building Bible was never attached to any job. Only the fix list and the builder preamble were. This report says so rather than claiming its checks.

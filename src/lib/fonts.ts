@@ -31,11 +31,16 @@ const ANDROID: Record<FontId, string> = {
   mono: 'monospace',
 };
 
+// These Android families only provide the single weight used by their stamp look.
+export const fontSupportsBold = (id: FontId, platform: string): boolean =>
+  platform !== 'android' || (id !== 'modern' && id !== 'mono' && id !== 'typewriter');
+
 const fallback = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
 const cache = new Map<string, SkFont>();
 
 /** A font of the given look, sized. The same object is reused, so draw with it right away. */
 export function fontFor(id: FontId, bold: boolean, size: number): SkFont {
+  bold = bold && fontSupportsBold(id, Platform.OS);
   const key = `${id}|${bold ? 1 : 0}`;
   let font = cache.get(key);
   if (!font) {

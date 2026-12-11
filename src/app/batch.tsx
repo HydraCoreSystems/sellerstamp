@@ -12,7 +12,7 @@ import { durableSource } from '../lib/sources';
 import { canShare, sharePhoto } from '../lib/share';
 import { stampPhoto } from '../lib/stampPhoto';
 import { clearSession, getSession, setSession, useSession } from '../lib/session';
-import { leaveDecision } from '../core/screens';
+import { leaveDecision, mayLeaveBatch } from '../core/screens';
 import { beginRun, currentLedger, discardRun, persistLedger, sessionMaybeSaved, sessionUnsavedCount } from '../lib/ledgerStore';
 import { emitReceipt } from '../core/receipt';
 import { Button, Row, SCREEN_PAD, SealMark, Spinner, colors, face, shadow, type } from '../ui/kit';
@@ -33,7 +33,7 @@ function StatusDisc({ status }: { status: BatchItem['status'] }) {
   );
 }
 
-type SaveState = { kind: 'idle' } | { kind: 'saved' } | { kind: 'denied'; canAskAgain: boolean } | { kind: 'partial' };
+type SaveState = { kind: 'idle' } | { kind: 'saved' } | { kind: 'denied'; canAskAgain: boolean } | { kind: 'partial' } | { kind: 'storage' };
 
 const STATUS_WORDS = { waiting: BATCH.waiting, working: BATCH.working, done: BATCH.done, failed: BATCH.failed, blocked: BATCH.blocked } as const;
 
@@ -55,7 +55,7 @@ export default function Batch() {
 
   const run = useCallback(async (only?: string) => {
     const ledger = currentLedger();
-    if (getSession().running || !ledger) return;
+    if (getSession().running || saving.current || !ledger) return;
     setSession({ running: true });
     const day = toDay(new Date());
     try {
@@ -87,26 +87,37 @@ export default function Batch() {
     }
   }, []);
 
+  const start = useCallback(async () => {
+    if (getSession().running || !getSession().photos.length) return;
+    setSession({ running: true });
+    const app = appRef.current;
+    try {
+      const result = await beginRun(app.design, app.profile);
+      if (result === 'source') {
+        Alert.alert(BATCH.title, BATCH.sourceUnavailable);
+        return;
+      }
+      if (!app.ledgerWrite(result === 'ready')) return;
+    } finally {
+      setSession({ running: false });
+    }
+    void run();
+  }, [run]);
+
   useEffect(() => {
     void canShare().then(setShareOk);
     if (started.current) return;
     started.current = true;
     const s = getSession();
-    if (s.items.length === 0 && s.photos.length > 0) {
-      // A new run always starts from the picked photos and the design as it is now.
-      discardRun();
-      const l = beginRun(appRef.current.design, appRef.current.profile);
-      if (l) appRef.current.ledgerWrite(persistLedger(l));
-      void run();
-    }
-  }, [run]);
+    if (s.items.length === 0 && s.photos.length > 0) void start();
+  }, [start]);
 
   // While photos are being stamped the screen cannot be left, so a back press never strands a run.
   const navigation = useNavigation<{ addListener: (type: 'beforeRemove', cb: (e: { preventDefault: () => void }) => void) => () => void }>();
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (e) => {
-        if (getSession().running) e.preventDefault();
+        if (!mayLeaveBatch(getSession().running || saving.current)) e.preventDefault();
       }),
     [navigation],
   );
@@ -138,12 +149,11 @@ export default function Batch() {
       const r = await saveCopies(ledger, {
         allowed: askToSave,
         place: placeCopy,
-        persist: (l) => {
-          setSession({ savedUris: l.savedUris, saving: l.saving ?? null });
-          return appRef.current.ledgerWrite(persistLedger(l));
-        },
+        persist: (l) => appRef.current.ledgerWrite(persistLedger(l)),
       });
-      if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
+      setSession({ savedUris: r.ledger.savedUris, saving: r.ledger.saving ?? null });
+      if (r.storageFailed) setSave({ kind: 'storage' });
+      else if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
       else setSave(r.failed.length ? { kind: 'partial' } : { kind: 'saved' });
     } finally {
       saving.current = false;
@@ -152,7 +162,7 @@ export default function Batch() {
   };
 
   const leave = () => {
-    appRef.current.ledgerWrite(discardRun());
+    if (!appRef.current.ledgerWrite(discardRun())) return;
     clearSession();
     router.replace('/');
   };
@@ -170,7 +180,8 @@ export default function Batch() {
     return (
       <View style={{ flex: 1, padding: SCREEN_PAD, paddingBottom: SCREEN_PAD + insets.bottom, justifyContent: 'center' }}>
         <SealMark size={96} style={{ alignSelf: 'center', marginBottom: 16, opacity: 0.6 }} />
-        <Button title={BATCH.stampAnother} onPress={more} />
+        {session.photos.length > 0 ? <Button title={BATCH.retry} disabled={session.running} onPress={() => void start()} /> : null}
+        <Button title={BATCH.stampAnother} disabled={session.running} onPress={more} />
       </View>
     );
   }
@@ -185,7 +196,7 @@ export default function Batch() {
         </Row>
         {item.error ? <Text style={[type.small, { color: colors.danger }]}>{item.error}</Text> : null}
       </View>
-      {item.status === 'failed' ? <Button title={BATCH.retry} kind="secondary" disabled={session.running} onPress={() => void run(item.id)} style={{ minHeight: 40, paddingHorizontal: 12 }} /> : null}
+      {item.status === 'failed' ? <Button title={BATCH.retry} kind="secondary" disabled={session.running || savingNow} onPress={() => void run(item.id)} style={{ minHeight: 40, paddingHorizontal: 12 }} /> : null}
       {item.status === 'done' && item.outputUri && shareOk ? <Button title={BATCH.share} kind="quiet" onPress={() => void sharePhoto(item.outputUri as string)} /> : null}
     </View>
   );
@@ -216,9 +227,9 @@ export default function Batch() {
             <Text style={[type.bodySemi, { color: colors.foil }]}>{BATCH.saved}</Text>
           </View>
         ) : null}
-        {save.kind === 'partial' ? (
+        {save.kind === 'partial' || save.kind === 'storage' ? (
           <View style={{ backgroundColor: colors.panelHi, borderWidth: 1, borderColor: colors.warn, borderRadius: 6, padding: 12, marginBottom: 10 }}>
-            <Text style={[type.body, { color: colors.ivory, textAlign: 'center' }]}>{BATCH.partial}</Text>
+            <Text style={[type.body, { color: colors.ivory, textAlign: 'center' }]}>{save.kind === 'storage' ? BATCH.saveStorage : BATCH.partial}</Text>
           </View>
         ) : null}
         {save.kind === 'denied' ? (
@@ -229,13 +240,13 @@ export default function Batch() {
           </View>
         ) : null}
         <Button
-          title={save.kind === 'denied' || save.kind === 'partial' ? BATCH.saveAgain : BATCH.saveAll}
+          title={save.kind === 'denied' || save.kind === 'partial' || save.kind === 'storage' ? BATCH.saveAgain : BATCH.saveAll}
           onPress={() => void saveAll()}
           disabled={stamped.length === 0 || session.running || savingNow || (save.kind === 'saved' && pendingSave.length === 0)}
         />
         <Row style={{ marginTop: 8, justifyContent: 'space-between' }}>
-          {hasWork(items) && !session.running && sum.blocked === 0 ? <Button title={BATCH.continue} kind="quiet" onPress={() => void run()} /> : <View />}
-          <Button title={BATCH.stampAnother} kind="quiet" onPress={more} disabled={session.running} />
+          {hasWork(items) && !session.running && sum.blocked === 0 ? <Button title={BATCH.continue} kind="quiet" disabled={savingNow} onPress={() => void run()} /> : <View />}
+          <Button title={BATCH.stampAnother} kind="quiet" onPress={more} disabled={session.running || savingNow} />
         </Row>
         <Text style={[type.small, { marginTop: 6 }]}>{HONESTY}</Text>
       </View>

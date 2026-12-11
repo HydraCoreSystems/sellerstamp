@@ -5,7 +5,6 @@ band style on the sample plant photo. Prints a contact sheet into the job log as
 Usage: font_frames.py app.apk out_dir
 """
 import os
-import re
 import sys
 import time
 
@@ -13,20 +12,37 @@ APK, OUT = sys.argv[1:3]
 sys.argv = ['drive.py', APK, '/tmp/none', OUT]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drive  # noqa: E402
-from PIL import Image, ImageDraw  # noqa: E402
+from PIL import Image, ImageChops, ImageDraw  # noqa: E402
 
 FONTS = ['Clean', 'Classic', 'Modern', 'Display', 'Mono']
 
 
 def preview_crop(name):
+    drive.scroll_to('Your stamp', tries=16, up=False)
     nodes = drive.dump()
     pic = [n for n in drive.match(nodes, 'Your stamp') if n.box[3] - n.box[1] > 100]
-    path = drive.shot(name)
-    img = Image.open(path).convert('RGB')
-    if pic:
-        x0, y0, x1, y1 = pic[0].box
-        return img.crop((x0, y0, x1, y1))
-    return img.crop((0, 0, img.size[0], img.size[1] // 3))
+    if not pic:
+        raise RuntimeError('stamp preview was not in frame')
+    img = Image.open(drive.shot(name)).convert('RGB')
+    return img.crop(pic[0].box)
+
+
+def bold_switch():
+    for _ in range(10):
+        for node in drive.match(drive.dump(), 'Bold'):
+            if node.checkable and node.box[3] - node.box[1] > 8:
+                return node
+        drive.swipe()
+    raise RuntimeError('Bold switch was not found')
+
+
+def set_bold(want):
+    node = bold_switch()
+    if node.checked != want:
+        drive.tap(node)
+    if bold_switch().checked != want:
+        raise RuntimeError(f'Bold did not change to {want}')
+    time.sleep(3)
 
 
 def main():
@@ -43,34 +59,45 @@ def main():
     drive.tap(drive.scroll_to('Bottom band'))
     time.sleep(3)
     shown = []
+    drive.scroll_to(r'^Clean$', tries=20)
     for font in FONTS:
-        node = drive.scroll_to(rf'^{font}$', tries=20)
+        pattern = rf'^{font}$'
+        matches = drive.match(drive.dump(), pattern)
+        node = matches[0] if matches else drive.scroll_to(pattern, tries=20, up=False)
         drive.tap(node)
         time.sleep(3)
+        single = font in ('Modern', 'Mono')
+        if not single:
+            set_bold(False)
         regular = preview_crop(f'font_{font}_regular')
-        bold = drive.scroll_to(r'^Bold$', tries=6)
-        drive.tap(bold)
-        time.sleep(3)
-        heavy = preview_crop(f'font_{font}_toggled')
-        drive.tap(drive.scroll_to(r'^Bold$', tries=6))
-        time.sleep(1)
-        shown.append((font, regular, heavy))
-        print(f'photographed {font}')
-    w = max(max(a.size[0], b.size[0]) for _, a, b in shown)
-    h = max(max(a.size[1], b.size[1]) for _, a, b in shown)
+        if single:
+            drive.scroll_to('Size', tries=20)
+            if any(n.checkable for n in drive.match(drive.dump(), 'Bold')):
+                raise RuntimeError(f'{font} unexpectedly offers Bold')
+            heavy = regular
+        else:
+            set_bold(True)
+            heavy = preview_crop(f'font_{font}_bold')
+            if regular.size == heavy.size and ImageChops.difference(regular, heavy).getbbox() is None:
+                raise RuntimeError(f'{font} regular and bold look identical')
+        shown.append((font, regular, heavy, single))
+        print(f'photographed {font}, single weight={single}')
+    w = max(max(a.size[0], b.size[0]) for _, a, b, _ in shown)
+    h = max(max(a.size[1], b.size[1]) for _, a, b, _ in shown)
     scale = min(1.0, 520 / w)
     cw, ch = int(w * scale), int(h * scale)
     sheet = Image.new('RGB', (cw * 2 + 20, (ch + 24) * len(shown)), 'white')
     d = ImageDraw.Draw(sheet)
-    for i, (font, a, b) in enumerate(shown):
+    for i, (font, a, b, single) in enumerate(shown):
         y = i * (ch + 24)
-        d.text((4, y + 4), f'{font}: left = as saved, right = Bold switch flipped', fill='black')
+        d.text((4, y + 4), f'{font}: regular only' if single else f'{font}: left = Bold off, right = Bold on', fill='black')
         sheet.paste(a.resize((cw, ch)), (0, y + 20))
-        sheet.paste(b.resize((cw, ch)), (cw + 20, y + 20))
+        if not single:
+            sheet.paste(b.resize((cw, ch)), (cw + 20, y + 20))
     sheet.save(f'{OUT}/font_sheet.jpg', quality=80)
     drive.emit('font_sheet', sheet, 80)
     print('=================== SUMMARY')
-    print(f'SUMMARY fonts photographed: {[f for f, _, _ in shown]}')
+    print(f'SUMMARY fonts photographed: {[f for f, _, _, _ in shown]}')
 
 
 if __name__ == '__main__':

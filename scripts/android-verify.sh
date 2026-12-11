@@ -112,7 +112,9 @@ if [ -f "$TMP/js.bin" ]; then
   echo "(3) Dormant library strings: addresses inside the shipped JavaScript that the app source does not contain. Text in libraries, not calls: $(grep -vcE 'gatheringmoss.shop|play.google.com|support.google.com' "$TMP/urls.txt" || true)"
   echo "(4) Native SDKs in the bundle (class and library names in the bundle's dex and libs):"
   grep -E '\.dex$|\.so$' "$TMP/entries.txt" > "$TMP/native.txt" || true
-  head -40 "$TMP/native.txt" | sed 's/^/    /'
+  sed 's/^/    /' "$TMP/native.txt"
+  echo "    All URL strings in the shipped JavaScript (static inventory):"
+  sed 's/^/    /' "$TMP/urls.txt"
   for SDK in iapkit openiap analytics firebase crashlytics sentry amplitude mixpanel segment admob; do
     N="$(LC_ALL=C grep -a -i -c -F -- "$SDK" "$TMP/js.bin" || true)"
     echo "    word '$SDK' in the JavaScript: $N lines"

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { PAYWALL, paywallBody, paywallTerms, paywallTitle, termsUrl } from '../core/copy';
 import { PLAN_ANNUAL, PLAN_LIFETIME, PLAN_MONTHLY, planLine, type PlanProduct } from '../core/entitlement';
+import { outcomeNote, paywallState } from '../core/screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app';
 import { NoOffer, buy, iapAvailable, loadPlans, onPurchaseOutcome, restore } from '../lib/iap';
@@ -21,6 +22,7 @@ export default function Paywall() {
   const insets = useSafeAreaInsets();
   const [plans, setPlans] = useState<PlanProduct[] | null>(null);
   const [down, setDown] = useState(false);
+  const state = paywallState({ plans, failed: down });
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const strip = useSampleStamp(app.design, app.profile, { maxSide: 800, frame: [1200, 410] });
@@ -45,8 +47,9 @@ export default function Paywall() {
     () =>
       onPurchaseOutcome((o) => {
         setWorking(false);
-        if (o === 'store') setDown(true);
-        else setMsg(o === 'canceled' ? PAYWALL.canceled : o === 'pending' ? PAYWALL.pending : o === 'owned' ? PAYWALL.owned : o === 'unconfirmed' ? PAYWALL.unconfirmed : PAYWALL.declined);
+        const { note, down } = outcomeNote(o);
+        if (down) setDown(true);
+        if (note) setMsg(PAYWALL[note]);
       }),
     [],
   );
@@ -106,14 +109,14 @@ export default function Paywall() {
       {tick(PAYWALL.kept)}
       <View style={{ height: 8 }} />
 
-      {plans === null && !down ? <Spinner style={{ marginVertical: 24 }} /> : null}
-      {down ? (
+      {state.kind === 'loading' ? <Spinner style={{ marginVertical: 24 }} /> : null}
+      {state.kind === 'down' ? (
         <Section title={PAYWALL.storeDown}>
           <Button title={PAYWALL.tryAgain} kind="secondary" onPress={load} />
         </Section>
       ) : null}
       {msg ? <Text accessibilityLiveRegion="polite" style={[type.bodySemi, { color: colors.foil, marginBottom: 10 }]}>{msg}</Text> : null}
-      {plans?.map((p) => {
+      {state.kind === 'plans' && plans?.map((p) => {
         const lifetime = p.id === PLAN_LIFETIME;
         return (
           <Panel key={p.id} style={[{ padding: 18 }, lifetime && { borderWidth: 1, borderColor: colors.foil }]}>

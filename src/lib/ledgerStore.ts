@@ -2,12 +2,13 @@ import { File } from 'expo-file-system';
 import { hasUnsaved, maybeSaved, newLedger, reconcile, restoreLedger, unsavedCopies, type Ledger } from '../core/ledger';
 import type { Counter } from '../core/counter';
 import { newId } from './id';
-import { getSession, restoreSession, startRun } from './session';
+import { getSession, restoreSession, setSession } from './session';
 import { KEYS, loadJson, removeJson, saveJson } from './storage';
 import { stampedDir } from './stampPhoto';
 import type { StampDesign } from '../core/design';
 import type { SellerProfile } from '../core/profile';
-import { sourcesDir } from './sources';
+import { startBatch } from '../core/queue';
+import { durableSource, sourceFile, sourcesDir } from './sources';
 
 const exists = (uri: string): boolean => {
   try {
@@ -42,18 +43,11 @@ function sweepOld(dir: ReturnType<typeof stampedDir>, keep: Set<string | null>):
 }
 
 function sweepOrphans(l: Ledger | null): void {
-  try {
-    const dir = stampedDir();
-    sweepOld(sourcesDir(), new Set());
-    if (!dir.exists) return;
-    const keep = new Set((l?.items ?? []).map((x) => x.outputUri).filter(Boolean));
-    // Only copies older than three days that no record refers to. A copy whose ledger write failed is kept
-    // for now, so a stamp the seller can still use is never swept away on the next start.
-    const old = Date.now() - 3 * 86_400_000;
-    for (const f of dir.list()) if (f instanceof File && !keep.has(f.uri) && typeof f.modificationTime === 'number' && f.modificationTime < old) f.delete();
-  } catch {
-    // A stray file that will not go is harmless.
-  }
+  const items = l?.items ?? [];
+  // Also retain vc6's per-item working copies, whose ledger still points to the picker URI.
+  const sources = new Set(l?.items.flatMap((x) => [x.sourceUri, sourceFile(l.runId, x.id, x.sourceUri).uri]));
+  sweepOld(sourcesDir(), sources);
+  sweepOld(stampedDir(), new Set(items.map((x) => x.outputUri)));
 }
 
 /** The ledger as the session holds it now. */
@@ -70,15 +64,29 @@ export const sessionHasUnsaved = (): boolean => hasUnsaved(currentLedger());
 export const sessionMaybeSaved = (): string[] => maybeSaved(currentLedger());
 export const sessionUnsavedCount = (): number => unsavedCopies(currentLedger()).length;
 
-/** Begins a new run from the photos in the session with this design. Old rows never carry over. */
-export function beginRun(design: StampDesign, profile: SellerProfile): Ledger | null {
+/** Prepare and record every source before exposing the run to the batch screen. */
+export async function beginRun(design: StampDesign, profile: SellerProfile): Promise<'ready' | 'source' | 'storage'> {
   const s = getSession();
-  if (s.photos.length === 0) return null;
-  return startRun(design, profile, newId());
+  const runId = newId();
+  let items;
+  try {
+    const photos = [];
+    for (const photo of s.photos) {
+      photos.push({ id: photo.id, uri: await durableSource(runId, photo.id, photo.uri) });
+    }
+    items = startBatch(photos);
+  } catch {
+    return 'source';
+  }
+  const ledger = newLedger({ runId, design, profile, adjusts: s.adjusts, items, now: Date.now() });
+  if (!persistLedger(ledger)) return 'storage';
+  setSession({ items, savedUris: [], runId, design, profile, saving: null, startedAt: ledger.startedAt });
+  return 'ready';
 }
 
 /** Throws the saved batch away: its stamped copies and its record. Photos already in the camera roll stay there. */
 export function discardRun(): boolean {
+  if (!removeJson(KEYS.ledger)) return false;
   try {
     const dir = stampedDir();
     if (dir.exists) for (const f of dir.list()) if (f instanceof File) f.delete();
@@ -87,7 +95,7 @@ export function discardRun(): boolean {
   } catch {
     // See sweepOrphans.
   }
-  return removeJson(KEYS.ledger);
+  return true;
 }
 
 export { newLedger };

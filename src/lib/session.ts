@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { PhotoAdjust } from '../core/adjust';
 import type { StampDesign } from '../core/design';
 import type { SellerProfile } from '../core/profile';
-import { newLedger, type Ledger } from '../core/ledger';
-import { startBatch, type BatchItem } from '../core/queue';
+import type { Ledger } from '../core/ledger';
+import type { BatchItem } from '../core/queue';
 import type { PickedPhoto } from './pick';
 import { forgetReadableCopies } from './readable';
 
@@ -46,14 +46,6 @@ export function startSession(photos: PickedPhoto[]): void {
   forgetReadableCopies();
   state = { ...EMPTY, photos };
   emit();
-}
-
-/** Starts a fresh run over the picked photos with this design. Earlier rows are replaced, never reused. */
-export function startRun(design: StampDesign, profile: SellerProfile, runId: string): Ledger {
-  const l = newLedger({ runId, design, profile, adjusts: state.adjusts, items: startBatch(state.photos.map((p) => ({ id: p.id, uri: p.uri }))), now: Date.now() });
-  state = { ...state, items: l.items, savedUris: [], running: false, runId, design, profile, saving: null, startedAt: l.startedAt };
-  emit();
-  return l;
 }
 
 /** Puts a batch read from the phone's saved record back in the session after a restart. */

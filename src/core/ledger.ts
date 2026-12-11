@@ -135,6 +135,7 @@ export interface SaveCopiesResult {
   allowed: boolean;
   canAskAgain: boolean;
   failed: string[];
+  storageFailed?: true;
 }
 
 /**
@@ -148,14 +149,22 @@ export async function saveCopies(ledger: Ledger, ports: SaveCopiesPorts): Promis
   if (!perm.granted) return { ledger, allowed: false, canAskAgain: perm.canAskAgain, failed: unsavedCopies(ledger) };
   let l = ledger;
   const failed: string[] = [];
-  for (const uri of unsavedCopies(ledger)) {
-    if (l.savedUris.includes(uri)) continue;
-    l = { ...l, saving: uri };
-    ports.persist(l);
+  const pending = unsavedCopies(ledger);
+  for (const [i, uri] of pending.entries()) {
+    const placing = { ...l, saving: uri };
+    if (!ports.persist(placing)) {
+      return { ledger: l, allowed: true, canAskAgain: true, failed: [...failed, ...pending.slice(i)], storageFailed: true };
+    }
     const r = await ports.place(uri);
-    l = r === 'saved' ? { ...l, savedUris: [...l.savedUris, uri], saving: null } : { ...l, saving: null };
-    ports.persist(l);
+    l = r === 'saved' ? { ...placing, savedUris: [...l.savedUris, uri], saving: null } : { ...placing, saving: null };
     if (r !== 'saved') failed.push(uri);
+    if (!ports.persist(l)) {
+      return { ledger: l, allowed: true, canAskAgain: true, failed: [...failed, ...pending.slice(i + 1)], storageFailed: true };
+    }
+  }
+  // A retry after a refused completion write can have no photos left to place.
+  if (pending.length === 0 && !ports.persist(l)) {
+    return { ledger: l, allowed: true, canAskAgain: true, failed, storageFailed: true };
   }
   return { ledger: l, allowed: true, canAskAgain: true, failed };
 }

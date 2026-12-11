@@ -3,6 +3,7 @@ import { countAndWrite, remaining, type Counter } from '../core/counter';
 import { activeDesign, chooseDesign, readLibrary, saveDesign, type DesignLibrary, type StampDesign } from '../core/design';
 import { isEntitled, type Entitlement } from '../core/entitlement';
 import { profileReady, readProfile, type SellerProfile } from '../core/profile';
+import { noteWrite, storageProblem as hasStorageProblem } from '../core/screens';
 import { newId } from './id';
 import { cachedEntitlement, startIap } from './iap';
 import { countAfterBoot } from './ledgerStore';
@@ -51,10 +52,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Each kind of write is tracked on its own, so a good write of one thing never hides a failed write of another.
   const [failing, setFailing] = useState<string[]>([]);
   const note = useCallback((ok: boolean, key: string) => {
-    setFailing((f) => (ok ? (f.includes(key) ? f.filter((k) => k !== key) : f) : f.includes(key) ? f : [...f, key]));
+    setFailing((f) => noteWrite(f, key, ok));
     return ok;
   }, []);
-  const storageProblem = failing.length > 0;
+  const storageProblem = hasStorageProblem(failing);
   const [entitlement, setEnt] = useState<Entitlement>(() => cachedEntitlement());
 
 

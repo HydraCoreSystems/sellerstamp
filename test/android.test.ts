@@ -103,7 +103,7 @@ describe('the store wording', () => {
 
   it('offers no one time purchase on Android', () => {
     expect(paywallBody('ios')).toBe(PAYWALL.body);
-    expect(paywallBody('android')).toBe('Your first 30 stamps were free. Keep stamping with a plan. Everything else stays the same.');
+    expect(paywallBody('android')).toBe('Your first 30 stamps are free. Keep stamping with a plan. Everything else stays the same.');
     expect(paywallBody('android')).not.toMatch(/once|lifetime/i);
   });
 

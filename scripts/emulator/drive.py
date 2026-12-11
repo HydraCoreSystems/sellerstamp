@@ -60,6 +60,8 @@ class Node:
         self.rid = e.get('resource-id', '')
         self.cls = e.get('class', '')
         self.pkg = e.get('package', '')
+        self.checkable = e.get('checkable') == 'true'
+        self.checked = e.get('checked') == 'true'
         self.enabled = e.get('enabled') == 'true'
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', e.get('bounds', '[0,0][0,0]')))
         self.box = (x1, y1, x2, y2)

@@ -170,6 +170,8 @@ export const BATCH = {
   failedCount: (n: number) => (n === 1 ? '1 photo failed. You can try it again.' : `${n} photos failed. You can try each again.`),
   blockedBody: (n: number) =>
     n === 1 ? '1 photo is waiting for more stamps. Everything already stamped is safe and ready to save.' : `${n} photos are waiting for more stamps. Everything already stamped is safe and ready to save.`,
+  sourceUnavailable: 'Could not keep a working copy of every photo. Try again or pick the photos again.',
+  saveStorage: 'The batch record could not be saved. Saving stopped. Try again after checking your storage.',
   partial: 'Some photos could not be saved. Nothing is lost. Try saving again.',
   saved: 'Saved to your photos',
   progress: (done: number, total: number) => `${done} of ${total} stamped`,
@@ -208,7 +210,7 @@ export const SETTINGS = {
   restored: 'Your purchases are back.',
   nothingToRestore: 'No earlier purchases were found.',
   privacy: 'Privacy',
-  privacyBody: 'Your photos, designs and stamp count are kept on this phone, and there is no account. The app sends your photos nowhere. Google Play handles your purchase. If backup is on for this phone, Google may back up this app\'s saved settings, designs and logo to your Google account. Stamped photos in progress are not backed up.',
+  privacyBody: 'Your photos, designs and stamp count are kept on this phone, and there is no account. The app sends your photos nowhere. Google Play handles your purchase. Google backup or device transfer may copy your profile, designs, logos, stamp count, plan state and batch record. SellerSeal excludes stamped and working photo copies from its backup and transfer.',
   honesty: HONESTY,
   version: 'Version',
 };
@@ -258,7 +260,7 @@ export const paywallTitle = (left: number): string => (left > 0 ? PAYWALL.titleO
 
 /** The line above the plans. Google Play sells no one time purchase, so Android does not offer one. */
 export const paywallBody = (platform: string): string =>
-  platform === 'android' ? `Your first ${FREE_STAMPS} stamps were free. Keep stamping with a plan. Everything else stays the same.` : PAYWALL.body;
+  platform === 'android' ? `Your first ${FREE_STAMPS} stamps are free. Keep stamping with a plan. Everything else stays the same.` : PAYWALL.body;
 
 /**
  * How each store renews. Apple charges in the 24 hours before a period ends. Google Play charges when the

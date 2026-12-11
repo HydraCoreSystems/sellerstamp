@@ -1,7 +1,6 @@
 name: Android Font Frames (emulator, no secrets)
 
-# Photographs every font choice of the release build on an emulator, regular and with the Bold switch
-# flipped, and prints the contact sheet into the log. Nothing is uploaded anywhere.
+# Captures each font in the release APK and verifies the Bold switch state on the emulator.
 on:
   workflow_dispatch:
   push:
@@ -57,3 +56,9 @@ jobs:
           disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: mkdir -p "$RUNNER_TEMP/frames" && python3 scripts/emulator/font_frames.py android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/frames"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sellerseal-android-font-frames
+          path: ${{ runner.temp }}/frames/
+          if-no-files-found: ignore

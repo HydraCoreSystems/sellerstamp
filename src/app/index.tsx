@@ -24,8 +24,9 @@ export default function Home() {
   if (!app.ready) return <Redirect href="/welcome" />;
 
   const throwAway = () => {
-    discardRun();
+    if (!app.ledgerWrite(discardRun())) return false;
     clearSession();
+    return true;
   };
 
   const go = async (get: () => Promise<PickResult>) => {
@@ -35,7 +36,7 @@ export default function Home() {
     if (what === 'ask') {
       Alert.alert(BATCH.leaveTitle(unsaved), BATCH.leaveBody, [
         { text: BATCH.resume, onPress: () => router.push('/batch') },
-        { text: BATCH.leaveDiscard, style: 'destructive', onPress: () => { throwAway(); void go(get); } },
+        { text: BATCH.leaveDiscard, style: 'destructive', onPress: () => { if (throwAway()) void go(get); } },
       ]);
       return;
     }
