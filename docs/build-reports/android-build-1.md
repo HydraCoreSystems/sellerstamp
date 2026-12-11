@@ -1,3 +1,5 @@
+> SUPERSEDED on December 11, 2026 by `docs/build-reports/android-fixes-1.md`. The bundle facts below (commit, version code, size, hash, permissions, known defects) describe an older bundle and are history, not the current build.
+
 # SellerSeal Android build 1
 
 Written December 5, 2026. Branch `claude/android-build-1`, pull request into `v1-build`.

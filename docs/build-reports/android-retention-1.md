@@ -1,3 +1,5 @@
+> SUPERSEDED on December 11, 2026 by `docs/build-reports/android-fixes-1.md`. The bundle facts below (commit, version code, size, hash, permissions, known defects) describe an older bundle and are history, not the current build.
+
 # SellerSeal Android retention 1, Wave 1
 
 Written December 10, 2026. Branch `claude/android-retention-1`, cut from `d93d878` (the version code 2 line). SellerSeal is in review. It is not live. Nothing here was submitted, and no console was touched.
