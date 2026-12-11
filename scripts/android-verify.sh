@@ -42,6 +42,9 @@ open(sys.argv[2], 'w').write(''.join(n + '\n' for n in names))
 app = root.find('application')
 sdk = root.find('uses-sdk')
 facts = [
+    'allowBackup=' + (app.get(A + 'allowBackup') or 'not set (Android default: true)'),
+    'fullBackupContent=' + (app.get(A + 'fullBackupContent') or 'none'),
+    'dataExtractionRules=' + (app.get(A + 'dataExtractionRules') or 'none'),
     'debuggable=' + (app.get(A + 'debuggable') or 'false'),
     'minSdk=' + (sdk.get(A + 'minSdkVersion') if sdk is not None else '?'),
     'targetSdk=' + (sdk.get(A + 'targetSdkVersion') if sdk is not None else '?'),
@@ -55,7 +58,7 @@ if grep -qx 'debuggable=true' <<< "$FACTS"; then fail "bundle is debuggable"; fi
 echo "--- permissions (full list)"
 PERMS="$(< "$TMP/permissions.txt")"
 echo "$PERMS"
-for BAD in RECORD_AUDIO SYSTEM_ALERT_WINDOW READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
+for BAD in USE_BIOMETRIC USE_FINGERPRINT VIBRATE RECORD_AUDIO SYSTEM_ALERT_WINDOW READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
   if grep -qx "android.permission.$BAD" <<< "$PERMS"; then fail "$BAD is present"; fi
 done
 if grep -qx 'com.android.vending.BILLING' <<< "$PERMS"; then echo "billing:     permission present"; else fail "the Google Play billing permission is missing"; fi
@@ -82,6 +85,26 @@ if [ -f "$TMP/js.bin" ]; then
     if [ "$(has "$NEEDLE")" -gt 0 ]; then echo "present:     $NEEDLE"; else fail "bundle does not contain: $NEEDLE"; fi
   done
   if [ "$(has "LAYOUT PROOF")" -gt 0 ]; then fail "layout proof code is inside this bundle"; else echo "absent:      layout proof code"; fi
+fi
+
+echo "--- network inventory (strings in the shipped JavaScript, not proof of a call)"
+if [ -f "$TMP/js.bin" ]; then
+  LC_ALL=C grep -a -o -E 'https?://[A-Za-z0-9._~:/?#@!$&*+,;=%-]+' "$TMP/js.bin" > "$TMP/urls.raw" || true
+  sort -u "$TMP/urls.raw" > "$TMP/urls.txt"
+  echo "distinct web addresses found: $(wc -l < "$TMP/urls.txt")"
+  # The app itself opens only the privacy page and the Google Play terms page. Everything else is text kept
+  # inside libraries (links in code comments and error messages) that the app never calls.
+  while IFS= read -r U; do
+    case "$U" in
+      *gatheringmoss.shop/pages/sellerseal-privacy-policy*) echo "APP LINK (opened by a tap):  $U" ;;
+      *play.google.com/*|*support.google.com/*) echo "APP LINK (opened by a tap):  $U" ;;
+      *) echo "library text (no app call): $U" ;;
+    esac
+  done < "$TMP/urls.txt"
+  for SDK in iapkit openiap analytics firebase crashlytics sentry amplitude mixpanel segment admob; do
+    N="$(LC_ALL=C grep -a -i -c -F -- "$SDK" "$TMP/js.bin" || true)"
+    echo "library word '$SDK' appears in $N lines of the bundle"
+  done
 fi
 
 echo "--- signing"
