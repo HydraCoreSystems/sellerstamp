@@ -78,7 +78,6 @@ export interface LedgerRun {
   allowance: number;
   shouldStop?: () => boolean;
   only?: string;
-  /** Keeps a stamp's output when the ledger could not record it, so nothing is half done. */
 }
 
 /**
@@ -88,9 +87,20 @@ export interface LedgerRun {
  */
 export async function runLedger(run: LedgerRun): Promise<Ledger> {
   let ledger = run.ledger;
+  const counted = new Set<string>();
   const update = (items: BatchItem[]) => {
     ledger = { ...ledger, items };
-    if (!run.ports.save(ledger)) run.ports.onStorageFailure?.();
+    const recorded = run.ports.save(ledger);
+    if (!recorded) run.ports.onStorageFailure?.();
+    else {
+      // A stamp is counted only once the ledger holds it. If an earlier write failed, the next good write
+      // records and counts everything done so far. Counting by id means a repeat changes nothing.
+      for (const x of items) {
+        if (x.status !== 'done' || counted.has(x.id)) continue;
+        if (run.ports.count(stampKey(ledger.runId, x.id))) counted.add(x.id);
+        else run.ports.onStorageFailure?.();
+      }
+    }
     run.ports.onUpdate(ledger);
   };
   const out = await runBatch({
@@ -100,9 +110,7 @@ export async function runLedger(run: LedgerRun): Promise<Ledger> {
     stamp: run.stamp,
     shouldStop: run.shouldStop,
     onUpdate: update,
-    onStamped: (item) => {
-      if (!run.ports.count(stampKey(ledger.runId, item.id))) run.ports.onStorageFailure?.();
-    },
+    onStamped: () => undefined,
   });
   ledger = { ...ledger, items: out };
   return ledger;

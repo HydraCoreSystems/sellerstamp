@@ -78,7 +78,6 @@ export const FIRST_RUN = {
 };
 
 export const STUDIO = {
-  notUsed: (names: string[]) => `This style does not use: ${names.join(', ')}.`,
   wordsFromProfile: 'This style uses the words from your profile.',
   title: 'Your stamp',
   designs: 'Your designs',
@@ -291,3 +290,6 @@ export function allCopy(): string[] {
 
 /** Shown across the top while the phone refuses a write. */
 export const STORAGE_PROBLEM = 'This phone would not save your latest changes. Free up some storage, then change something again to try once more.';
+
+/** Names the controls a style does not use, which are hidden. */
+export const notUsedLine = (names: string[]): string => `This style does not use: ${names.join(', ')}.`;

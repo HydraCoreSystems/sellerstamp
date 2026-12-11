@@ -146,3 +146,17 @@ export function planLine(p: PlanProduct): string {
 
 /** Whether this build can sell at all: through the App Store on an iPhone, through Google Play on Android. */
 export const canSell = (platform: string): boolean => platform === 'ios' || platform === 'android';
+
+/**
+ * Reads the saved entitlement the way this build wants it. A Google Play answer saved by an earlier build
+ * has an end date of one day after it was asked and none of the newer fields. Play never gives an end date,
+ * so that date was only a guess, and an existing buyer must not lose access offline because of it. Such an
+ * answer is read as open until the store next answers clearly. An Apple answer keeps its real date.
+ */
+export function readSavedEntitlement(raw: unknown, platform: string): Entitlement {
+  const e = readEntitlement(raw);
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { open?: unknown; verifiedAt?: unknown };
+  const legacy = !('open' in r) && !('verifiedAt' in r);
+  if (platform === 'android' && legacy && !e.lifetime && typeof e.until === 'number') return { ...e, until: null, open: true };
+  return e;
+}

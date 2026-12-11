@@ -18,7 +18,7 @@ import {
   isPaid,
   plansFrom,
   ownedIds,
-  readEntitlement,
+  readSavedEntitlement,
   skusFor,
   unacknowledged,
   type ActiveSub,
@@ -27,7 +27,7 @@ import {
   type PlanProduct,
 } from '../core/entitlement';
 import { baseOfferToken, classifyPurchaseError, purchaseRequest, type PlayOffer, type PurchaseOutcome } from '../core/purchase';
-import { KEYS, loadJson, saveJson } from './storage';
+import { KEYS, loadJson } from './storage';
 
 type Iap = typeof import('expo-iap');
 let loaded: Iap | null = null;
@@ -38,14 +38,10 @@ export const iapAvailable = (): boolean => canSell(Platform.OS);
 
 /** What was last confirmed paid, so the count stays lifted with no signal. */
 export function cachedEntitlement(): Entitlement {
-  return readEntitlement(loadJson<unknown>(KEYS.entitlement, null));
+  return readSavedEntitlement(loadJson<unknown>(KEYS.entitlement, null), Platform.OS);
 }
 
 export const cachedUnlimited = (now = Date.now()): boolean => iapAvailable() && isEntitled(cachedEntitlement(), now);
-
-function remember(e: Entitlement): void {
-  saveJson(KEYS.entitlement, e);
-}
 
 /** Asks the store what is active and what is owned outright. Throws when the store cannot be reached. */
 async function ask(): Promise<Entitlement> {
@@ -58,7 +54,6 @@ async function ask(): Promise<Entitlement> {
     await lib.finishTransaction({ purchase, isConsumable: false }).catch(() => undefined);
   }
   const e = entitlementFrom(subs, ownedIds(purchases as unknown as OwnedPurchase[], Platform.OS), Date.now());
-  remember(e);
   return e;
 }
 
@@ -77,7 +72,12 @@ export function startIap(onChange: (e: Entitlement) => void): () => void {
   const updated = iap().purchaseUpdatedListener((purchase) => {
     // A purchase only counts once it is finished. Finishing it is how the store knows it was delivered.
     // One still waiting for payment is left alone: Play does not allow finishing it yet.
-    if (!isPaid(purchase as unknown as OwnedPurchase, Platform.OS)) return;
+    if (!isPaid(purchase as unknown as OwnedPurchase, Platform.OS)) {
+      // Not paid yet. Say so, rather than leaving the seller with a silent screen.
+      const state = (purchase as unknown as OwnedPurchase).purchaseState;
+      outcomeListeners.forEach((l) => l(state === 'pending' ? 'pending' : 'declined'));
+      return;
+    }
     iap()
       .finishTransaction({ purchase, isConsumable: false })
       .catch(() => undefined)

@@ -27,7 +27,8 @@ interface AppState {
   countStamp: (key: string) => boolean;
   /** True after the phone refused a write, until a later write works. Nothing shown as saved may be trusted while it is true. */
   storageProblem: boolean;
-  reportStorageProblem: () => void;
+  /** Records whether the saved batch was written, and shows or clears the storage warning to match. */
+  ledgerWrite: (ok: boolean) => boolean;
   setEntitlement: (e: Entitlement) => void;
 }
 
@@ -47,41 +48,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return next;
   });
   const counterRef = useRef(counter);
-  const [storageProblem, setStorageProblem] = useState(false);
-  const note = useCallback((ok: boolean) => {
-    setStorageProblem(!ok);
+  // Each kind of write is tracked on its own, so a good write of one thing never hides a failed write of another.
+  const [failing, setFailing] = useState<string[]>([]);
+  const note = useCallback((ok: boolean, key: string) => {
+    setFailing((f) => (ok ? (f.includes(key) ? f.filter((k) => k !== key) : f) : f.includes(key) ? f : [...f, key]));
     return ok;
   }, []);
+  const storageProblem = failing.length > 0;
   const [entitlement, setEnt] = useState<Entitlement>(() => cachedEntitlement());
 
-  useEffect(() => startIap(setEnt), []);
 
   const saveProfile = useCallback((p: SellerProfile) => {
     setProfile(p);
-    note(saveJson(KEYS.profile, p));
+    note(saveJson(KEYS.profile, p), 'profile');
     // The first design takes the room the seller just named, so a new seller never sees a blank stamp.
     setLibrary((lib) => {
       const first = lib.designs[0];
       const next = lib.designs.length === 1 && first.roomName === '' ? saveDesign(lib, { ...first, roomName: p.roomName, label: p.roomName || first.label }) : lib;
-      if (next !== lib) note(saveJson(KEYS.designs, next));
+      if (next !== lib) note(saveJson(KEYS.designs, next), 'designs');
       return next;
     });
   }, [note]);
 
   const saveLibrary = useCallback((l: DesignLibrary) => {
     setLibrary(l);
-    note(saveJson(KEYS.designs, l));
+    note(saveJson(KEYS.designs, l), 'designs');
   }, [note]);
 
   const saveOne = useCallback((d: StampDesign) => setLibrary((lib) => {
     const next = saveDesign(lib, d);
-    note(saveJson(KEYS.designs, next));
+    note(saveJson(KEYS.designs, next), 'designs');
     return next;
   }), [note]);
 
   const choose = useCallback((id: string) => setLibrary((lib) => {
     const next = chooseDesign(lib, id);
-    note(saveJson(KEYS.designs, next));
+    note(saveJson(KEYS.designs, next), 'designs');
     return next;
   }), [note]);
 
@@ -90,9 +92,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (next === counterRef.current) return true;
     counterRef.current = next;
     setCounter(next);
-    return note(saveCounter(next));
+    return note(saveCounter(next), 'counter');
   }, [note]);
-  const reportStorageProblem = useCallback(() => setStorageProblem(true), []);
+  const ledgerWrite = useCallback((ok: boolean) => note(ok, 'ledger'), [note]);
+  const setEntitlement = useCallback((e: Entitlement) => {
+    setEnt(e);
+    note(saveJson(KEYS.entitlement, e), 'entitlement');
+  }, [note]);
+  useEffect(() => startIap(setEntitlement), [setEntitlement]);
 
   // eslint-disable-next-line react-hooks/purity -- expiry is judged against the clock at render
   const unlimited = isEntitled(entitlement, Date.now());
@@ -112,10 +119,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       choose,
       countStamp,
       storageProblem,
-      reportStorageProblem,
-      setEntitlement: setEnt,
+      ledgerWrite,
+      setEntitlement,
     }),
-    [profile, library, counter, entitlement, unlimited, saveProfile, saveLibrary, saveOne, choose, countStamp, storageProblem, reportStorageProblem],
+    [profile, library, counter, entitlement, unlimited, saveProfile, saveLibrary, saveOne, choose, countStamp, storageProblem, ledgerWrite, setEntitlement],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

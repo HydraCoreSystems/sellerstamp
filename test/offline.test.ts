@@ -10,6 +10,7 @@ import {
   ownedIds,
   plansFrom,
   readEntitlement,
+  readSavedEntitlement,
   unacknowledged,
 } from '../src/core/entitlement';
 import { baseOfferToken, classifyPurchaseError, purchaseRequest } from '../src/core/purchase';
@@ -125,5 +126,26 @@ describe('how a purchase attempt ends', () => {
     expect(classifyPurchaseError('purchase-error')).toBe('declined');
     expect(classifyPurchaseError('network-error')).toBe('store');
     expect(classifyPurchaseError(undefined)).toBe('store');
+  });
+});
+
+describe('a saved answer from an earlier build', () => {
+  const legacy = { until: NOW + 3600_000, lifetime: false };
+  it('does not expire a Google Play buyer offline because of the old one day guess', () => {
+    const e = readSavedEntitlement(legacy, 'android');
+    expect(isEntitled(e, NOW + 30 * DAY)).toBe(true);
+    expect(e.open).toBe(true);
+  });
+  it('keeps a real Apple end date', () => {
+    const e = readSavedEntitlement(legacy, 'ios');
+    expect(isEntitled(e, NOW + 30 * DAY)).toBe(false);
+  });
+  it('leaves a new style answer alone, so a clear inactive answer still ends access', () => {
+    const e = readSavedEntitlement({ until: null, lifetime: false, open: false, verifiedAt: NOW }, 'android');
+    expect(isEntitled(e, NOW)).toBe(false);
+  });
+  it('keeps lifetime and an empty cache as they were', () => {
+    expect(isEntitled(readSavedEntitlement({ until: null, lifetime: true }, 'android'), NOW)).toBe(true);
+    expect(isEntitled(readSavedEntitlement(null, 'android'), NOW)).toBe(false);
   });
 });

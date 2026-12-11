@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_ADJUST, NUDGE_STEP, SCALE_STEP, isAdjusted, nudge, type PhotoAdjust } from '../core/adjust';
-import { BATCH, CORNER_NAMES, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
+import { BATCH, CORNER_NAMES, notUsedLine, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
 import {
   CORNERS,
   FONTS,
@@ -252,7 +252,7 @@ export default function Studio() {
             </View>
           )}
           <Text style={type.secondary}>{STYLE_NOTES[draft.style]}</Text>
-          {hiddenNames.length ? <Text style={[type.small, { marginTop: 6 }]}>{STUDIO.notUsed(hiddenNames)}</Text> : null}
+          {hiddenNames.length ? <Text style={[type.small, { marginTop: 6 }]}>{notUsedLine(hiddenNames)}</Text> : null}
         </Section>
 
         <Section title={STUDIO.words}>

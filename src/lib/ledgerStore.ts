@@ -34,7 +34,10 @@ function sweepOrphans(l: Ledger | null): void {
     const dir = stampedDir();
     if (!dir.exists) return;
     const keep = new Set((l?.items ?? []).map((x) => x.outputUri).filter(Boolean));
-    for (const f of dir.list()) if (f instanceof File && !keep.has(f.uri)) f.delete();
+    // Only copies older than three days that no record refers to. A copy whose ledger write failed is kept
+    // for now, so a stamp the seller can still use is never swept away on the next start.
+    const old = Date.now() - 3 * 86_400_000;
+    for (const f of dir.list()) if (f instanceof File && !keep.has(f.uri) && typeof f.modificationTime === 'number' && f.modificationTime < old) f.delete();
   } catch {
     // A stray file that will not go is harmless.
   }
@@ -61,14 +64,14 @@ export function beginRun(design: StampDesign): Ledger | null {
 }
 
 /** Throws the saved batch away: its stamped copies and its record. Photos already in the camera roll stay there. */
-export function discardRun(): void {
+export function discardRun(): boolean {
   try {
     const dir = stampedDir();
     if (dir.exists) for (const f of dir.list()) if (f instanceof File) f.delete();
   } catch {
     // See sweepOrphans.
   }
-  removeJson(KEYS.ledger);
+  return removeJson(KEYS.ledger);
 }
 
 export { newLedger };

@@ -63,10 +63,9 @@ export default function Batch() {
         allowance: appRef.current.left,
         // Each photo is saved to the ledger first and counted by its own id after, so a crash or a retry never counts twice.
         ports: {
-          save: persistLedger,
+          save: (l) => appRef.current.ledgerWrite(persistLedger(l)),
           count: (key) => appRef.current.countStamp(key),
           onUpdate: (l) => setSession({ items: l.items }),
-          onStorageFailure: () => appRef.current.reportStorageProblem(),
         },
         stamp: async (item) => {
           // The run's own design, not whatever the seller has edited since.
@@ -94,7 +93,7 @@ export default function Batch() {
       // A new run always starts from the picked photos and the design as it is now.
       discardRun();
       const l = beginRun(appRef.current.design);
-      if (l && !persistLedger(l)) appRef.current.reportStorageProblem();
+      if (l) appRef.current.ledgerWrite(persistLedger(l));
       void run();
     }
   }, [run]);
@@ -135,7 +134,7 @@ export default function Batch() {
       const r = await saveToGallery(todo);
       const have = getSession().savedUris;
       setSession({ savedUris: [...have, ...r.saved.filter((u) => !have.includes(u))] });
-      if (!persistLedger()) appRef.current.reportStorageProblem();
+      appRef.current.ledgerWrite(persistLedger());
       if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
       else setSave(r.failed.length ? { kind: 'partial' } : { kind: 'saved' });
     } finally {
@@ -145,7 +144,7 @@ export default function Batch() {
   };
 
   const leave = () => {
-    discardRun();
+    appRef.current.ledgerWrite(discardRun());
     clearSession();
     router.replace('/');
   };

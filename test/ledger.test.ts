@@ -169,4 +169,23 @@ describe('stamped photos survive the app being killed', () => {
     expect(restoreLedger({ v: 1, runId: 'r', design, items: [{ id: 1 }] }, () => true)).toBeNull();
     expect(restoreLedger({ v: 2 }, () => true)).toBeNull();
   });
+
+  it('does not count a stamp while the ledger write fails, then counts it once a later write lands', async () => {
+    const p = phone(3);
+    let call = 0;
+    const flaky = { ...p.ports, save: (l: Ledger) => (++call <= 3 ? false : p.ports.save(l)) };
+    const l = await runLedger({ ledger: p.start(), ports: flaky, stamp: p.stamp, allowance: Infinity });
+    // Photos 1 and 2 finished while writes failed. Nothing was counted at that moment.
+    expect(l.items.every((x) => x.status === 'done')).toBe(true);
+    // The first good write holds every done photo, so all three are counted exactly once.
+    expect(p.w.counter.used).toBe(3);
+    expect(p.w.counter.ids?.length).toBe(3);
+  });
+
+  it('never counts a stamp the ledger never recorded', async () => {
+    const p = phone(2);
+    p.w.writeFails = true;
+    await runLedger({ ledger: p.start(), ports: p.ports, stamp: p.stamp, allowance: Infinity });
+    expect(p.w.counter.used).toBe(0);
+  });
 });

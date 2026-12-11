@@ -22,11 +22,12 @@ export function saveJson(key: string, value: unknown): boolean {
   }
 }
 
-export function removeJson(key: string): void {
+export function removeJson(key: string): boolean {
   try {
     Storage.removeItemSync(key);
+    return true;
   } catch {
-    // Nothing to remove, or it would not go. Either way the next start reads what is there.
+    return false;
   }
 }
 
