@@ -27,6 +27,22 @@ def preview_crop(name):
     return img.crop(pic[0].box)
 
 
+def font_chip(name):
+    pattern = rf'^{name}$'
+    width, height = drive.screen_size()
+    for _ in range(15):
+        nodes = drive.dump()
+        for node in drive.match(nodes, pattern):
+            if node.desc and node.box[3] - node.box[1] > 30:
+                return node
+        # The stamp preview is fixed above the scroll view. Start lower than that preview.
+        x = int(width * 0.9)
+        drive.shell(f'input swipe {x} {int(height * 0.53)} {x} {int(height * 0.73)} 400')
+        time.sleep(1)
+    drive.show_tree(nodes, f'finding {name}')
+    raise RuntimeError(f'font chip {name} was not visible')
+
+
 def bold_switch():
     for _ in range(10):
         for node in drive.match(drive.dump(), 'Bold'):
@@ -61,10 +77,7 @@ def main():
     shown = []
     drive.scroll_to(r'^Clean$', tries=20)
     for font in FONTS:
-        pattern = rf'^{font}$'
-        matches = drive.match(drive.dump(), pattern)
-        node = matches[0] if matches else drive.scroll_to(pattern, tries=20, up=False)
-        drive.tap(node)
+        drive.tap(font_chip(font))
         time.sleep(3)
         single = font in ('Modern', 'Mono')
         if not single:
