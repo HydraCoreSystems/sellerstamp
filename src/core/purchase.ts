@@ -41,7 +41,7 @@ export function purchaseRequest(platform: string, sku: string, offerToken?: stri
 }
 
 /** What a purchase error from the store means to the seller. None of these is a store failure except `store`. */
-export type PurchaseOutcome = 'canceled' | 'declined' | 'pending' | 'owned' | 'store';
+export type PurchaseOutcome = 'canceled' | 'declined' | 'pending' | 'owned' | 'unconfirmed' | 'store';
 
 export function classifyPurchaseError(code: string | null | undefined): PurchaseOutcome {
   switch (code) {
@@ -60,3 +60,6 @@ export function classifyPurchaseError(code: string | null | undefined): Purchase
       return 'store';
   }
 }
+
+/** A purchase update that is not in the paid state. Only a pending one is pending. Anything else is not confirmed, which is not the same as declined. */
+export const unpaidOutcome = (state: string | null | undefined): PurchaseOutcome => (state === 'pending' ? 'pending' : 'unconfirmed');

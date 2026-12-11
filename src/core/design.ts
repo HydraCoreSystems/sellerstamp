@@ -205,43 +205,6 @@ export function removeDesign(lib: DesignLibrary, id: string): DesignLibrary {
   return { activeId: lib.activeId === id ? designs[0].id : lib.activeId, designs };
 }
 
-/** Which controls change the picture for a style. A control that does nothing in a style is hidden, with a note. */
-export interface Controls {
-  customText: boolean;
-  date: boolean;
-  bold: boolean;
-  strength: boolean;
-  bandColor: boolean;
-  spacing: boolean;
-  angle: boolean;
-  corner: boolean;
-  logo: boolean;
-  /** The badge on or off switch, and its corner. */
-  badgeSwitch: boolean;
-  /** The words and corner of the badge. */
-  badgeWords: boolean;
-}
-
-/** Settled by comparing the draw list with and without each control (see test/controls.test.ts). */
-export function controlsFor(style: StyleId, badgeOn: boolean): Controls {
-  const band = style === 'bandBottom' || style === 'bandTop';
-  const repeating = style === 'across' || style === 'tiled';
-  const badgeAlso = badgeOn && style !== 'waxSeal' && style !== 'badge';
-  return {
-    customText: style !== 'tiled' && style !== 'badge',
-    date: band || style === 'corner' || style === 'across',
-    bold: band || style === 'corner' || style === 'waxSeal',
-    strength: band || style === 'corner' || style === 'badge' || badgeAlso,
-    bandColor: style !== 'across' && style !== 'tiled' ? true : badgeAlso,
-    spacing: band || style === 'corner' || repeating,
-    angle: style === 'waxSeal' || repeating,
-    corner: style === 'corner' || style === 'badge' || style === 'waxSeal',
-    logo: style !== 'badge',
-    badgeSwitch: style !== 'badge' && style !== 'waxSeal',
-    badgeWords: style === 'badge' || badgeAlso,
-  };
-}
-
 /**
  * The looks offered on each phone. Android has no copy of Georgia, Palatino and the others, so several of
  * the eight looks drew the same face there. Android offers only the looks that really differ: clean, classic

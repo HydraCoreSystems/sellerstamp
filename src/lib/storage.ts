@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { Storage } from 'expo-sqlite/kv-store';
-import { EMPTY_COUNTER, readCounter, type Counter } from '../core/counter';
+import { mergeCounters, readCounter, type Counter } from '../core/counter';
 
 // Everything lives in a small SQLite file on the phone. Nothing leaves the device.
 export function loadJson<T>(key: string, fallback: T): T {
@@ -47,13 +47,16 @@ export const KEYS = {
  * If the Keychain cannot be read, the count falls back to the phone's own storage.
  */
 export function loadCounter(): Counter {
+  let secure: Counter | null = null;
   try {
     const raw = SecureStore.getItem(KEYS.counter);
-    if (raw) return readCounter(JSON.parse(raw));
+    if (raw) secure = readCounter(JSON.parse(raw));
   } catch {
     // Fall through to the plain copy.
   }
-  return readCounter(loadJson<unknown>(KEYS.counter, EMPTY_COUNTER));
+  const plainRaw = loadJson<unknown>(KEYS.counter, null);
+  const plain = plainRaw ? readCounter(plainRaw) : null;
+  return mergeCounters(secure, plain);
 }
 
 /** Records the count. True when at least one copy was written. */

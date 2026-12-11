@@ -29,6 +29,22 @@ export function readCounter(raw: unknown): Counter {
   return ids.length ? { used: Math.floor(used), ids } : { used: Math.floor(used) };
 }
 
+/**
+ * Two copies of the count are kept, one in secure storage and one in the app's plain storage. After a
+ * restore from backup the secure copy is not there, and the plain copy is as old as the last backup.
+ * Merging takes the higher count and every id either copy knows, so a restore never lowers the count
+ * and a stamp counted in one copy is not counted again from the other.
+ */
+export function mergeCounters(a: Counter | null, b: Counter | null): Counter {
+  if (!a) return b ?? EMPTY_COUNTER;
+  if (!b) return a;
+  const ids = [...(a.ids ?? [])];
+  for (const id of b.ids ?? []) if (!ids.includes(id)) ids.push(id);
+  const used = Math.max(a.used, b.used);
+  const kept = ids.slice(-MAX_IDS);
+  return kept.length ? { used, ids: kept } : { used };
+}
+
 /** Stamps left before the paywall. Infinity once the seller has unlocked everything. */
 export function remaining(c: Counter, unlimited: boolean): number {
   return unlimited ? Infinity : Math.max(0, FREE_STAMPS - c.used);
@@ -44,3 +60,19 @@ export function countOnce(c: Counter, id: string): Counter {
 
 /** Whether a batch of this size fits in what is left. */
 export const fits = (c: Counter, unlimited: boolean, batch: number): boolean => remaining(c, unlimited) >= batch;
+
+/**
+ * Counts a stamp and writes the count. `dirty` is true when an earlier count moved but its write was refused,
+ * so a retry of the same stamp writes again instead of reporting success on a count that is not saved.
+ */
+export function countAndWrite(
+  c: Counter,
+  dirty: boolean,
+  id: string,
+  write: (c: Counter) => boolean,
+): { counter: Counter; dirty: boolean; ok: boolean } {
+  const next = countOnce(c, id);
+  if (next === c && !dirty) return { counter: c, dirty: false, ok: true };
+  const ok = write(next);
+  return { counter: next, dirty: !ok, ok };
+}

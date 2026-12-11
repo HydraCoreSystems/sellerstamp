@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { BackHandler, Image, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FIRST_RUN, HONESTY } from '../core/copy';
 import { newDesign } from '../core/design';
+import { welcomeBack } from '../core/screens';
 import { LIMITS, toDay } from '../core/text';
 import { useApp } from '../lib/app';
 import { stampPhoto } from '../lib/stampPhoto';
@@ -32,6 +33,17 @@ export default function Welcome() {
   const [failed, setFailed] = useState(false);
   // A name already on the phone means the seller is coming back, so the first step says so.
   const [returning] = useState(() => app.profile.sellerName.trim() !== '');
+
+  // The phone's Back button and the Back button on screen both go one step back.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const to = welcomeBack(step);
+      if (to === null) return false;
+      setStep(to);
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
 
   useEffect(() => {
     if (step !== 2) return;
@@ -82,6 +94,7 @@ export default function Welcome() {
               <Field label={FIRST_RUN.roomLabel} hint={FIRST_RUN.roomHint} value={room} onChangeText={(t) => setRoom(t.slice(0, LIMITS.roomName))} placeholder={FIRST_RUN.roomPlaceholder} autoFocus returnKeyType="done" />
             </Panel>
             <Button title={FIRST_RUN.next} onPress={() => setStep(2)} disabled={!room.trim()} />
+            <Button title={FIRST_RUN.back} kind="secondary" onPress={() => setStep(0)} />
           </>
         ) : null}
         {step === 2 ? (
@@ -93,6 +106,7 @@ export default function Welcome() {
             </View>
             <Text style={[type.small, { marginBottom: 18 }]}>{HONESTY}</Text>
             <Button title={FIRST_RUN.done} onPress={finish} />
+            <Button title={FIRST_RUN.back} kind="secondary" onPress={() => setStep(1)} />
           </>
         ) : null}
     </KeyboardScreen>

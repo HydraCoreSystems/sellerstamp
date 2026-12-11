@@ -22,8 +22,12 @@ export function isHeic(head: Uint8Array): boolean {
   return brands.some((b) => HEIC_BRANDS.includes(b));
 }
 
+export const HEIC_UNSUPPORTED = 'This phone is too old to read HEIC photos. Choose a JPEG or PNG photo instead.';
+
 export interface ConverterPorts {
   platform: string;
+  /** The Android version number (API level). HEIC pictures can only be converted from Android 9 (API 28). */
+  sdk?: number;
   /** The first bytes of the file. */
   readHead: (uri: string, length: number) => Uint8Array;
   /** Makes a JPEG copy at the same pixel size and returns its address. */
@@ -50,11 +54,20 @@ export function makeConverter(ports: ConverterPorts) {
       if (made.get(uri) === before) made.delete(uri);
       return readable(uri);
     }
-    const next = (async () => (isHeic(ports.readHead(uri, HEAD_BYTES)) ? await ports.toJpeg(uri) : uri))();
+    const next = (async () => {
+      if (!isHeic(ports.readHead(uri, HEAD_BYTES))) return uri;
+      // Android 8 and older have no HEIC decoder, so say so plainly instead of failing with a vague message.
+      if (typeof ports.sdk === 'number' && ports.sdk < 28) throw new Error(HEIC_UNSUPPORTED);
+      return await ports.toJpeg(uri);
+    })();
     made.set(uri, next);
     try {
       return await next;
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message === HEIC_UNSUPPORTED) {
+        made.delete(uri);
+        throw e;
+      }
       made.delete(uri);
       return uri;
     }

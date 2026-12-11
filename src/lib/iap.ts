@@ -26,7 +26,7 @@ import {
   type OwnedPurchase,
   type PlanProduct,
 } from '../core/entitlement';
-import { baseOfferToken, classifyPurchaseError, purchaseRequest, type PlayOffer, type PurchaseOutcome } from '../core/purchase';
+import { baseOfferToken, classifyPurchaseError, purchaseRequest, unpaidOutcome, type PlayOffer, type PurchaseOutcome } from '../core/purchase';
 import { KEYS, loadJson } from './storage';
 
 type Iap = typeof import('expo-iap');
@@ -75,7 +75,7 @@ export function startIap(onChange: (e: Entitlement) => void): () => void {
     if (!isPaid(purchase as unknown as OwnedPurchase, Platform.OS)) {
       // Not paid yet. Say so, rather than leaving the seller with a silent screen.
       const state = (purchase as unknown as OwnedPurchase).purchaseState;
-      outcomeListeners.forEach((l) => l(state === 'pending' ? 'pending' : 'declined'));
+      outcomeListeners.forEach((l) => l(unpaidOutcome(state)));
       return;
     }
     iap()

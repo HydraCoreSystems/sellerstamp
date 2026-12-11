@@ -6,6 +6,7 @@ import { makeConverter } from '../core/heic';
 /** The phone's side of the HEIC converter in core/heic. Everything happens on the phone. */
 const converter = makeConverter({
   platform: Platform.OS,
+  sdk: typeof Platform.Version === 'number' ? Platform.Version : Number(Platform.Version),
   readHead: (uri, length) => {
     const handle = new File(uri).open(FileMode.ReadOnly);
     try {

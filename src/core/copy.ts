@@ -64,6 +64,7 @@ export const HOME = {
 };
 
 export const FIRST_RUN = {
+  back: 'Back',
   backTitle: 'Welcome back',
   backBody: 'Your name and room are kept on this phone. Check them, then carry on.',
   sampleFailed: 'The sample could not be made. You can still finish. Your stamps will work on your own photos.',
@@ -81,6 +82,10 @@ export const FIRST_RUN = {
 };
 
 export const STUDIO = {
+  numberNotShown: 'Your seller number is not shown by this design.',
+  secondNotShown: 'Your second line is not shown by this design.',
+  dateHidden: 'The date is not shown while you have your own line of words.',
+  logoNone: 'Choose a logo to place it on your stamps.',
   logoErrorTitle: 'Logo not changed',
   limitTitle: 'That is the most designs you can keep',
   limitBody: (n: number) => `You can keep ${n} designs. Remove one you no longer use to make room.`,
@@ -142,6 +147,7 @@ export const STUDIO = {
 };
 
 export const BATCH = {
+  maybeSaved: (n: number) => (n === 1 ? '1 photo may already be in your camera roll from before the app closed. Check there before saving again.' : `${n} photos may already be in your camera roll from before the app closed. Check there before saving again.`),
   leaveTitle: (n: number) => (n === 1 ? '1 stamped photo is not saved yet' : `${n} stamped photos are not saved yet`),
   leaveBody: 'If you leave now they are thrown away. Photos already saved to your camera roll stay there.',
   leaveKeep: 'Stay and save',
@@ -202,7 +208,7 @@ export const SETTINGS = {
   restored: 'Your purchases are back.',
   nothingToRestore: 'No earlier purchases were found.',
   privacy: 'Privacy',
-  privacyBody: 'Your photos and your details stay on this phone. Nothing is uploaded, and there is no account.',
+  privacyBody: 'Your photos, designs and stamp count are kept on this phone, and there is no account. The app sends your photos nowhere. Google Play handles your purchase. If backup is on for this phone, Google may back up this app\'s saved settings, designs and logo to your Google account. Stamped photos in progress are not backed up.',
   honesty: HONESTY,
   version: 'Version',
 };
@@ -230,6 +236,7 @@ export const PAYWALL = {
   pending: 'Your payment is pending. Stamps unlock as soon as Google Play confirms it.',
   owned: 'Google Play says you already have this plan. Tap Restore purchases.',
   noOffer: 'This plan cannot be bought right now. Try again later.',
+  unconfirmed: 'Google Play has not confirmed this purchase. If you were charged, tap Restore purchases in a moment.',
   nothingToRestore: 'No earlier purchases were found on this Google Play account.',
   restored: 'Your purchases are back.',
   tryAgain: 'Try again',

@@ -104,3 +104,17 @@ describe('handing the drawing library something it can read', () => {
     expect(copies.size).toBe(0);
   });
 });
+
+describe('HEIC on an Android phone too old to read it', () => {
+  it('says so in plain words, on Android 8 and older', async () => {
+    const { p } = ports({ sdk: 26 });
+    await expect(makeConverter(p).readable('a.heic')).rejects.toThrow(/too old to read HEIC/);
+    expect(p.toJpeg).not.toHaveBeenCalled();
+  });
+  it('still converts on Android 9 and newer, and leaves JPEG alone on old phones', async () => {
+    const newer = ports({ sdk: 28 });
+    expect(await makeConverter(newer.p).readable('a.heic')).toBe('copy1.jpg');
+    const old = ports({ sdk: 24, readHead: () => new Uint8Array(64) });
+    expect(await makeConverter(old.p).readable('a.jpg')).toBe('a.jpg');
+  });
+});

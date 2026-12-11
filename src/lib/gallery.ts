@@ -1,32 +1,18 @@
 import * as MediaLibrary from 'expo-media-library/legacy';
 
-export interface SaveResult {
-  /** False when the phone would not let the app save. Nothing is lost: the stamped copies are still here. */
-  allowed: boolean;
-  canAskAgain: boolean;
-  /** The addresses that landed in the camera roll. */
-  saved: string[];
-  /** The addresses that did not, so the seller can try just those again. */
-  failed: string[];
+// Saves ask for add only access, so the app can put photos in but cannot look at the rest of the library.
+/** Asks for add only permission to save. */
+export async function askToSave(): Promise<{ granted: boolean; canAskAgain: boolean }> {
+  const perm = await MediaLibrary.requestPermissionsAsync(true);
+  return { granted: perm.granted, canAskAgain: perm.canAskAgain };
 }
 
-/**
- * Saves stamped copies to the camera roll, ready to post. Asks for add only access, so the app can put
- * photos in but cannot look at the rest of the library. One photo that will not save never stops the
- * others, and the result says exactly which landed.
- */
-export async function saveToGallery(uris: string[]): Promise<SaveResult> {
-  const perm = await MediaLibrary.requestPermissionsAsync(true);
-  if (!perm.granted) return { allowed: false, canAskAgain: perm.canAskAgain, saved: [], failed: uris };
-  const saved: string[] = [];
-  const failed: string[] = [];
-  for (const uri of uris) {
-    try {
-      await MediaLibrary.saveToLibraryAsync(uri);
-      saved.push(uri);
-    } catch {
-      failed.push(uri);
-    }
+/** Places one stamped copy in the camera roll. */
+export async function placeCopy(uri: string): Promise<'saved' | 'failed'> {
+  try {
+    await MediaLibrary.saveToLibraryAsync(uri);
+    return 'saved';
+  } catch {
+    return 'failed';
   }
-  return { allowed: true, canAskAgain: true, saved, failed };
 }

@@ -7,7 +7,8 @@ import { BATCH, HOME, HONESTY, SETTINGS, leftLine, stampsLine } from '../core/co
 import { useApp } from '../lib/app';
 import { takePhoto, pickPhotos, type PickResult } from '../lib/pick';
 import { clearSession, startSession, useSession } from '../lib/session';
-import { discardRun, sessionHasUnsaved, sessionUnsavedCount } from '../lib/ledgerStore';
+import { pickDecision } from '../core/screens';
+import { discardRun, sessionUnsavedCount } from '../lib/ledgerStore';
 import { useSampleStamp } from '../lib/useSampleStamp';
 import { Button, Chip, Panel, Row, Rule, SealMark, Section, TintCard, Wordmark, SCREEN_PAD, colors, face, shadow, type } from '../ui/kit';
 const OK = 'OK';
@@ -28,9 +29,10 @@ export default function Home() {
   };
 
   const go = async (get: () => Promise<PickResult>) => {
-    if (busy || session.running) return;
+    const what = pickDecision({ busy, running: session.running, unsaved: sessionUnsavedCount() });
+    if (what === 'wait') return;
     // Stamped photos not yet saved are never thrown away without asking.
-    if (sessionHasUnsaved()) {
+    if (what === 'ask') {
       Alert.alert(BATCH.leaveTitle(unsaved), BATCH.leaveBody, [
         { text: BATCH.resume, onPress: () => router.push('/batch') },
         { text: BATCH.leaveDiscard, style: 'destructive', onPress: () => { throwAway(); void go(get); } },

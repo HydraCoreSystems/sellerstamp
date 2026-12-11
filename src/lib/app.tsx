@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { countOnce, remaining, type Counter } from '../core/counter';
+import { countAndWrite, remaining, type Counter } from '../core/counter';
 import { activeDesign, chooseDesign, readLibrary, saveDesign, type DesignLibrary, type StampDesign } from '../core/design';
 import { isEntitled, type Entitlement } from '../core/entitlement';
 import { profileReady, readProfile, type SellerProfile } from '../core/profile';
@@ -87,12 +87,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return next;
   }), [note]);
 
+  const counterDirty = useRef(false);
   const countStamp = useCallback((key: string) => {
-    const next = countOnce(counterRef.current, key);
-    if (next === counterRef.current) return true;
-    counterRef.current = next;
-    setCounter(next);
-    return note(saveCounter(next), 'counter');
+    const r = countAndWrite(counterRef.current, counterDirty.current, key, saveCounter);
+    counterDirty.current = r.dirty;
+    if (r.counter !== counterRef.current) {
+      counterRef.current = r.counter;
+      setCounter(r.counter);
+    }
+    return note(r.ok, 'counter');
   }, [note]);
   const ledgerWrite = useCallback((ok: boolean) => note(ok, 'ledger'), [note]);
   const setEntitlement = useCallback((e: Entitlement) => {

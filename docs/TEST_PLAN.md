@@ -1,17 +1,24 @@
-# Device test plan (all pending, needs a real iPhone)
+# SellerSeal test plan (Android, versionCode 5)
 
-Nothing below has been run. This build was checked only by typecheck, lint, 94 unit tests and an iOS bundle export.
+This replaces the older iOS device plan. Anything marked RUN was run by the builder in CI or in the
+sandbox, and the output is in the build report. Anything marked NOT RUN needs a person with a phone.
 
-1. 20 photo batch through TestFlight: progress, retry of a failed photo, save all in one tap.
-2. Post a stamped photo to Facebook and Marketplace and check it looks right.
-3. Crop check: crop each style and see what survives (band cut off, across and tiled leave marks).
-4. Print check at real size.
-5. Formats: HEIC, PNG, JPEG, tall, wide, a 48 megapixel photo, rotated (EXIF) photos. Output is JPEG at the same pixel size.
-6. Fonts: confirm all eight families exist on iOS.
-7. Permissions: deny photo save, then allow in Settings, then try again with nothing lost.
-8. Free count: 30 stamps, paywall appears, count survives delete and reinstall (Keychain).
-9. Sandbox purchases: monthly, annual, lifetime, restore, manage.
-10. Logo: pick a HEIC and a PNG logo, beside text and alone.
-11. Several designs switched in one tap; per photo nudge leaves the saved design alone.
+## RUN by the builder
 
-Open flag: sharing a whole batch in one sheet needs a non Expo package (react-native-share). Share is per photo for now.
+- Unit and logic tests: `npm test` (vitest). Includes the screen seam controllers in `test/seams.test.ts`.
+  The screens themselves are not drawn in tests, because no React Native renderer is installed.
+- Type check: `npm run typecheck`. Lint: `npx expo lint`. Both run in the build workflow.
+- Release bundle check: `scripts/android-verify.sh` (package, versionCode, permission elements with
+  maxSdkVersion, Hermes bytecode, product ids, no hard coded prices, network inventory, signing).
+- Emulator drive, API 33 (`android-check.yml`): onboarding, stamping, Studio, paywall with no Play connection.
+- Emulator font photographs, API 33 (`android-font-frames.yml`): every Android font choice, regular and Bold flipped.
+
+## NOT RUN (needs hardware or a Play account)
+
+- Install from a Play test track on a real phone.
+- A real license tester purchase, restore, cancel, refund, and the paywall with live store prices.
+- Whether removing INTERNET and ACCESS_NETWORK_STATE changes Play Billing on a real phone (an emulator has no Play).
+- HEIC photos on Android 8 to 10 on a real phone (the app now says plainly that this phone cannot read them).
+- Large text, small phone, tablet, dark mode.
+- Real Android font look and Wax Seal shaping on real fonts beyond the emulator frames.
+- Restore from Google backup on a second phone.

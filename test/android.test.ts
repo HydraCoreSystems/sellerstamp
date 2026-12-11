@@ -19,8 +19,8 @@ describe('the purchase request for each store', () => {
   });
 
   it('sells the monthly and yearly plans on Google Play and no lifetime product', () => {
-    expect(skusFor('android')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY]);
-    expect(skusFor('ios')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY, PLAN_LIFETIME]);
+    expect(skusFor('android')).toEqual([PLAN_MONTHLY, PLAN_ANNUAL]);
+    expect(skusFor('ios')).toEqual([PLAN_MONTHLY, PLAN_ANNUAL, PLAN_LIFETIME]);
     expect(() => purchaseRequest('android', PLAN_LIFETIME)).toThrow();
     expect(() => purchaseRequest('android', PLAN_LIFETIME, 'token')).toThrow();
   });
@@ -157,7 +157,7 @@ describe('what Android shows a seller (retention brief, wave 1)', () => {
     expect(brand.bundleId).toBe('com.gatheringmoss.sellerseal');
     expect(PLAN_MONTHLY).toBe('com.gatheringmoss.sellerseal.monthly');
     expect(PLAN_ANNUAL).toBe('com.gatheringmoss.sellerseal.annual');
-    expect(skusFor('android')).toEqual([PLAN_ANNUAL, PLAN_MONTHLY]);
+    expect(skusFor('android')).toEqual([PLAN_MONTHLY, PLAN_ANNUAL]);
   });
 
   it('has a privacy link to show on Settings and on the paywall', () => {

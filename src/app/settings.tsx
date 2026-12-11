@@ -5,7 +5,8 @@ import { Alert, Image, Linking, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import brand from '../core/brand.json';
 import { CORNER_NAMES, SETTINGS, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, stampsLine } from '../core/copy';
-import { CORNERS, STRENGTHS, STYLES, controlsFor, withStyle } from '../core/design';
+import { controlsFor } from '../core/controls';
+import { CORNERS, STRENGTHS, STYLES, withStyle } from '../core/design';
 import { LIMITS } from '../core/text';
 import { useApp } from '../lib/app';
 import { iapAvailable, manage, restore } from '../lib/iap';
@@ -18,7 +19,7 @@ export default function Settings() {
   const [note, setNote] = useState<string | null>(null);
   const p = app.profile;
   const d = app.design;
-  const ctl = controlsFor(d.style, d.badge.on);
+  const ctl = controlsFor(d, p);
   const strip = useSampleStamp(d, p, { maxSide: 700, frame: [1200, 420] });
 
   const doRestore = async () => {

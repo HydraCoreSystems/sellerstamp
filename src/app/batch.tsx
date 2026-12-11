@@ -3,15 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert, FlatList, Image, Linking, Text, View } from 'react-native';
 import { BATCH, HONESTY } from '../core/copy';
-import { runLedger } from '../core/ledger';
+import { runLedger, saveCopies } from '../core/ledger';
 import { hasWork, resumeBlocked, stampedUris, summarize, type BatchItem } from '../core/queue';
 import { toDay } from '../core/text';
 import { useApp } from '../lib/app';
-import { saveToGallery } from '../lib/gallery';
+import { askToSave, placeCopy } from '../lib/gallery';
+import { durableSource } from '../lib/sources';
 import { canShare, sharePhoto } from '../lib/share';
 import { stampPhoto } from '../lib/stampPhoto';
 import { clearSession, getSession, setSession, useSession } from '../lib/session';
-import { beginRun, currentLedger, discardRun, persistLedger, sessionUnsavedCount } from '../lib/ledgerStore';
+import { leaveDecision } from '../core/screens';
+import { beginRun, currentLedger, discardRun, persistLedger, sessionMaybeSaved, sessionUnsavedCount } from '../lib/ledgerStore';
 import { emitReceipt } from '../core/receipt';
 import { Button, Row, SCREEN_PAD, SealMark, Spinner, colors, face, shadow, type } from '../ui/kit';
 
@@ -68,8 +70,9 @@ export default function Batch() {
           onUpdate: (l) => setSession({ items: l.items }),
         },
         stamp: async (item) => {
-          // The run's own design, not whatever the seller has edited since.
-          const r = await stampPhoto({ photoUri: item.sourceUri, design: ledger.design, profile: appRef.current.profile, adjust: ledger.adjusts[item.id], day, durable: true });
+          // The run's own design and profile, not whatever the seller has edited since, from an app owned copy of the photo.
+          const from = await durableSource(ledger.runId, item.id, item.sourceUri);
+          const r = await stampPhoto({ photoUri: from, design: ledger.design, profile: ledger.profile ?? appRef.current.profile, adjust: ledger.adjusts[item.id], day, durable: true });
           sizes.current.set(item.id, { w: r.width, h: r.height });
           await emitReceipt({ photoId: item.id, stampedAt: Date.now(), designId: ledger.design.id, style: ledger.design.style, width: r.width, height: r.height, sourceUri: item.sourceUri, outputUri: r.uri }).catch(() => undefined);
           return r.uri;
@@ -92,7 +95,7 @@ export default function Batch() {
     if (s.items.length === 0 && s.photos.length > 0) {
       // A new run always starts from the picked photos and the design as it is now.
       discardRun();
-      const l = beginRun(appRef.current.design);
+      const l = beginRun(appRef.current.design, appRef.current.profile);
       if (l) appRef.current.ledgerWrite(persistLedger(l));
       void run();
     }
@@ -121,6 +124,7 @@ export default function Batch() {
   const items = session.items;
   const sum = summarize(items);
   const stamped = stampedUris(items);
+  const maybe = sessionMaybeSaved().length;
   const pendingSave = stamped.filter((u) => !session.savedUris.includes(u));
 
   const saveAll = async () => {
@@ -129,12 +133,16 @@ export default function Batch() {
     saving.current = true;
     setSavingNow(true);
     try {
-      const todo = stampedUris(getSession().items).filter((u) => !getSession().savedUris.includes(u));
-      if (todo.length === 0) return setSave({ kind: 'saved' });
-      const r = await saveToGallery(todo);
-      const have = getSession().savedUris;
-      setSession({ savedUris: [...have, ...r.saved.filter((u) => !have.includes(u))] });
-      appRef.current.ledgerWrite(persistLedger());
+      const ledger = currentLedger();
+      if (!ledger) return;
+      const r = await saveCopies(ledger, {
+        allowed: askToSave,
+        place: placeCopy,
+        persist: (l) => {
+          setSession({ savedUris: l.savedUris, saving: l.saving ?? null });
+          return appRef.current.ledgerWrite(persistLedger(l));
+        },
+      });
       if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
       else setSave(r.failed.length ? { kind: 'partial' } : { kind: 'saved' });
     } finally {
@@ -151,7 +159,7 @@ export default function Batch() {
 
   const more = () => {
     const n = sessionUnsavedCount();
-    if (n === 0) return leave();
+    if (leaveDecision(n) === 'leave') return leave();
     Alert.alert(BATCH.leaveTitle(n), BATCH.leaveBody, [
       { text: BATCH.leaveKeep, style: 'cancel' },
       { text: BATCH.leaveDiscard, style: 'destructive', onPress: leave },
@@ -201,6 +209,7 @@ export default function Batch() {
       <FlatList data={items} keyExtractor={(x) => x.id} renderItem={renderItem} contentContainerStyle={{ paddingHorizontal: SCREEN_PAD }} extraData={session.running} />
 
       <View style={[{ padding: 16, paddingBottom: 16 + insets.bottom, borderTopWidth: 1, borderTopColor: colors.rule, backgroundColor: colors.panel }, shadow.bar]}>
+        {maybe > 0 ? <Text style={[type.small, { color: colors.warn, marginBottom: 8 }]}>{BATCH.maybeSaved(maybe)}</Text> : null}
         {save.kind === 'saved' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.panelHi, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, padding: 12, marginBottom: 10 }}>
             <Text style={{ fontFamily: face.bold, fontSize: 16, color: colors.foil, marginRight: 8 }}>{'\u2713'}</Text>

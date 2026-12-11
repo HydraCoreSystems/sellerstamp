@@ -61,6 +61,7 @@ jobs:
           set -euo pipefail
           npm test
           npm run typecheck
+          npx expo lint
 
       - name: Read the package and versions from the app config
         env:

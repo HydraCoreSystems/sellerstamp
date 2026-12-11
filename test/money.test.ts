@@ -96,9 +96,9 @@ describe('what the seller has paid for', () => {
     expect(readEntitlement({ until: 'x', lifetime: 'yes' })).toMatchObject({ until: null, lifetime: false, open: false });
   });
 
-  it('shows yearly first, then monthly, then lifetime, and drops products it does not know', () => {
+  it('shows monthly first, then yearly, then lifetime, and drops products it does not know', () => {
     const got = orderPlans([{ id: PLAN_LIFETIME }, { id: 'other' }, { id: PLAN_MONTHLY }, { id: PLAN_ANNUAL }]);
-    expect(got.map((p) => p.id)).toEqual([PLAN_ANNUAL, PLAN_MONTHLY, PLAN_LIFETIME]);
+    expect(got.map((p) => p.id)).toEqual([PLAN_MONTHLY, PLAN_ANNUAL, PLAN_LIFETIME]);
   });
 
   it('describes each plan from the store price, with no price typed into the app', () => {

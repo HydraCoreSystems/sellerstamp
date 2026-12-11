@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_ADJUST, NUDGE_STEP, SCALE_STEP, isAdjusted, nudge, type PhotoAdjust } from '../core/adjust';
+import { controlsFor, inertNames } from '../core/controls';
 import { BATCH, CORNER_NAMES, notUsedLine, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
 import {
   CORNERS,
@@ -12,7 +13,6 @@ import {
   chooseDesign,
   duplicateDesign,
   androidLook,
-  controlsFor,
   fontsFor,
   MAX_DESIGNS,
   newDesign,
@@ -30,6 +30,7 @@ import { chooseLogo, deleteLogo, logoUri } from '../lib/logo';
 import { useSampleStamp } from '../lib/useSampleStamp';
 import { discardStamped, makeSamplePhoto, stampPhoto } from '../lib/stampPhoto';
 import { getSession, setSession, useSession } from '../lib/session';
+import { designRoom, startDecision } from '../core/screens';
 import { discardRun, sessionUnsavedCount } from '../lib/ledgerStore';
 import { Button, Chip, Field, KeyboardScreen, RoundButton, Row, Section, Slider, Spinner, Swatches, Toggle, colors, face, shadow, type } from '../ui/kit';
 
@@ -127,7 +128,7 @@ export default function Studio() {
   };
 
   const atLimit = () => {
-    if (app.library.designs.length < MAX_DESIGNS) return false;
+    if (designRoom(app.library.designs.length) === 'ok') return false;
     Alert.alert(STUDIO.limitTitle, STUDIO.limitBody(MAX_DESIGNS));
     return true;
   };
@@ -187,9 +188,10 @@ export default function Studio() {
   };
 
   const start = () => {
-    if (getSession().running) return;
     const n = sessionUnsavedCount();
-    if (n === 0) return begin();
+    const what = startDecision({ running: getSession().running, unsaved: n });
+    if (what === 'blocked') return;
+    if (what === 'begin') return begin();
     Alert.alert(BATCH.leaveTitle(n), BATCH.leaveBody, [
       { text: BATCH.leaveKeep, style: 'cancel', onPress: () => router.push('/batch') },
       { text: BATCH.leaveDiscard, style: 'destructive', onPress: begin },
@@ -197,22 +199,12 @@ export default function Studio() {
   };
 
   const sampleLine = draft.customText.trim() || [app.profile.sellerName, draft.roomName || app.profile.roomName].filter(Boolean).join('  \u00B7  ');
-  const ctl = controlsFor(draft.style, draft.badge.on);
-  const hiddenNames = (
-    [
-      [ctl.customText, STUDIO.customText],
-      [ctl.date, STUDIO.showDate],
-      [ctl.bold, STUDIO.bold],
-      [ctl.strength, STUDIO.strength],
-      [ctl.bandColor, STUDIO.bandColor],
-      [ctl.spacing, STUDIO.spacing],
-      [ctl.angle, STUDIO.angle],
-      [ctl.corner, STUDIO.corner],
-      [ctl.logo, STUDIO.logo],
-    ] as [boolean, string][]
-  )
-    .filter(([on]) => !on)
-    .map(([, name]) => name.toLowerCase());
+  const ctl = controlsFor(draft, app.profile);
+  const hiddenNames = inertNames(ctl, { font: STUDIO.font, textColor: STUDIO.textColor, customText: STUDIO.customText, date: STUDIO.showDate, bold: STUDIO.bold, strength: STUDIO.strength, bandColor: STUDIO.bandColor, spacing: STUDIO.spacing, angle: STUDIO.angle, corner: STUDIO.corner, logo: STUDIO.logo });
+  const profileNotes = [
+    app.profile.sellerNumber.trim() && !ctl.sellerNumber ? STUDIO.numberNotShown : '',
+    app.profile.secondLine.trim() && !ctl.secondLine ? STUDIO.secondNotShown : '',
+  ].filter(Boolean);
 
   const previewPanel = (
       <View style={[{ height: 236, margin: 16, marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.stage, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, shadow.card]}>
@@ -271,6 +263,9 @@ export default function Studio() {
           )}
           <Text style={type.secondary}>{STYLE_NOTES[draft.style]}</Text>
           {hiddenNames.length ? <Text style={[type.small, { marginTop: 6 }]}>{notUsedLine(hiddenNames)}</Text> : null}
+          {profileNotes.map((t) => (
+            <Text key={t} style={[type.small, { marginTop: 4 }]}>{t}</Text>
+          ))}
         </Section>
 
         <Section title={STUDIO.words}>
@@ -282,15 +277,20 @@ export default function Studio() {
             </Row>
           ) : null}
           {!ctl.customText && !ctl.date ? <Text style={type.secondary}>{STUDIO.wordsFromProfile}</Text> : null}
+          {draft.customText.trim() && !ctl.date ? <Text style={type.small}>{STUDIO.dateHidden}</Text> : null}
         </Section>
 
         <Section title={STUDIO.look}>
-          <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.font}</Text>
-          <Row style={{ flexWrap: 'wrap' }}>
-            {fontsFor(Platform.OS).map((f) => (
-              <Chip key={f} title={FONT_NAMES[f]} active={androidLook(draft.font, Platform.OS) === f} onPress={() => update({ font: f })} />
-            ))}
-          </Row>
+          {ctl.font ? (
+            <>
+              <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.font}</Text>
+              <Row style={{ flexWrap: 'wrap' }}>
+                {fontsFor(Platform.OS).map((f) => (
+                  <Chip key={f} title={FONT_NAMES[f]} active={androidLook(draft.font, Platform.OS) === f} onPress={() => update({ font: f })} />
+                ))}
+              </Row>
+            </>
+          ) : null}
           <Text style={{ fontSize: 20, color: colors.ivory, marginBottom: 14, fontWeight: draft.bold ? '700' : '400' }} numberOfLines={1}>
             {sampleLine}
           </Text>
@@ -300,7 +300,7 @@ export default function Studio() {
               <Toggle value={draft.bold} onValueChange={(v) => update({ bold: v })} label={STUDIO.bold} />
             </Row>
           ) : null}
-          <Swatches label={STUDIO.textColor} value={draft.textColor} onChange={(c) => update({ textColor: c })} />
+          {ctl.textColor ? <Swatches label={STUDIO.textColor} value={draft.textColor} onChange={(c) => update({ textColor: c })} /> : null}
           {ctl.bandColor ? <Swatches label={STUDIO.bandColor} value={draft.bandColor} onChange={(c) => update({ bandColor: c })} /> : null}
           {ctl.strength ? (
             <>
@@ -333,11 +333,15 @@ export default function Studio() {
 
         {ctl.logo ? (
         <Section title={STUDIO.logo}>
-          <Row style={{ flexWrap: 'wrap' }}>
-            <Chip title={STUDIO.logoOff} active={draft.logoMode === 'off'} onPress={() => update({ logoMode: 'off' })} />
-            <Chip title={STUDIO.logoBeside} active={draft.logoMode === 'beside'} onPress={() => draft.logoFile && update({ logoMode: 'beside' })} />
-            <Chip title={STUDIO.logoAlone} active={draft.logoMode === 'alone'} onPress={() => draft.logoFile && update({ logoMode: 'alone' })} />
-          </Row>
+          {ctl.logoModes.length ? (
+            <Row style={{ flexWrap: 'wrap' }}>
+              {ctl.logoModes.map((m) => (
+                <Chip key={m} title={m === 'off' ? STUDIO.logoOff : m === 'beside' ? STUDIO.logoBeside : STUDIO.logoAlone} active={draft.logoMode === m} onPress={() => update({ logoMode: m })} />
+              ))}
+            </Row>
+          ) : (
+            <Text style={type.secondary}>{STUDIO.logoNone}</Text>
+          )}
           <Row>
             {draft.logoFile ? <Image source={{ uri: logoUri(draft.logoFile) }} resizeMode="contain" style={{ width: 44, height: 44, borderRadius: 4, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.panelHi, marginRight: 10 }} accessibilityLabel={STUDIO.logo} /> : null}
             <Button title={STUDIO.logoChoose} kind="secondary" onPress={() => void pickLogo()} style={{ marginRight: 8 }} />

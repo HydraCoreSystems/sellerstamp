@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { PhotoAdjust } from '../core/adjust';
 import type { StampDesign } from '../core/design';
+import type { SellerProfile } from '../core/profile';
 import { newLedger, type Ledger } from '../core/ledger';
 import { startBatch, type BatchItem } from '../core/queue';
 import type { PickedPhoto } from './pick';
@@ -22,10 +23,13 @@ export interface Session {
   /** The run these items belong to, and the design it was started with. Null before a run starts. */
   runId: string | null;
   design: StampDesign | null;
+  profile: SellerProfile | null;
+  /** A copy that may already be in the camera roll from before the app closed. */
+  saving: string | null;
   startedAt: number;
 }
 
-const EMPTY: Session = { photos: [], adjusts: {}, items: [], savedUris: [], running: false, runId: null, design: null, startedAt: 0 };
+const EMPTY: Session = { photos: [], adjusts: {}, items: [], savedUris: [], running: false, runId: null, design: null, profile: null, saving: null, startedAt: 0 };
 
 let state: Session = EMPTY;
 const listeners = new Set<() => void>();
@@ -45,16 +49,16 @@ export function startSession(photos: PickedPhoto[]): void {
 }
 
 /** Starts a fresh run over the picked photos with this design. Earlier rows are replaced, never reused. */
-export function startRun(design: StampDesign, runId: string): Ledger {
-  const l = newLedger({ runId, design, adjusts: state.adjusts, items: startBatch(state.photos.map((p) => ({ id: p.id, uri: p.uri }))), now: Date.now() });
-  state = { ...state, items: l.items, savedUris: [], running: false, runId, design, startedAt: l.startedAt };
+export function startRun(design: StampDesign, profile: SellerProfile, runId: string): Ledger {
+  const l = newLedger({ runId, design, profile, adjusts: state.adjusts, items: startBatch(state.photos.map((p) => ({ id: p.id, uri: p.uri }))), now: Date.now() });
+  state = { ...state, items: l.items, savedUris: [], running: false, runId, design, profile, saving: null, startedAt: l.startedAt };
   emit();
   return l;
 }
 
 /** Puts a batch read from the phone's saved record back in the session after a restart. */
 export function restoreSession(l: Ledger): void {
-  state = { ...EMPTY, adjusts: l.adjusts, items: l.items, savedUris: l.savedUris, runId: l.runId, design: l.design, startedAt: l.startedAt };
+  state = { ...EMPTY, adjusts: l.adjusts, items: l.items, savedUris: l.savedUris, runId: l.runId, design: l.design, profile: l.profile ?? null, saving: l.saving ?? null, startedAt: l.startedAt };
   emit();
 }
 

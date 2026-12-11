@@ -88,9 +88,9 @@ describe('the product list from the store', () => {
     expect(plansFrom([{ id: 'com.someone.else', displayPrice: '$9' }], 'android')).toEqual({ ok: false, problem: 'unpriced' });
     expect(plansFrom([{ id: PLAN_LIFETIME, displayPrice: '$9' }, monthly], 'android')).toEqual({ ok: true, products: [monthly] });
   });
-  it('shows a duplicate once, yearly first', () => {
+  it('shows a duplicate once, monthly first', () => {
     const r = plansFrom([monthly, annual, { ...monthly }], 'android');
-    expect(r.ok && r.products.map((p) => p.id)).toEqual([PLAN_ANNUAL, PLAN_MONTHLY]);
+    expect(r.ok && r.products.map((p) => p.id)).toEqual([PLAN_MONTHLY, PLAN_ANNUAL]);
   });
   it('does not show a plan with no price from the store', () => {
     expect(plansFrom([{ id: PLAN_MONTHLY, displayPrice: '' }], 'android').ok).toBe(false);

@@ -46,7 +46,7 @@ export default function Paywall() {
       onPurchaseOutcome((o) => {
         setWorking(false);
         if (o === 'store') setDown(true);
-        else setMsg(o === 'canceled' ? PAYWALL.canceled : o === 'pending' ? PAYWALL.pending : o === 'owned' ? PAYWALL.owned : PAYWALL.declined);
+        else setMsg(o === 'canceled' ? PAYWALL.canceled : o === 'pending' ? PAYWALL.pending : o === 'owned' ? PAYWALL.owned : o === 'unconfirmed' ? PAYWALL.unconfirmed : PAYWALL.declined);
       }),
     [],
   );

@@ -12,9 +12,9 @@ export const PLAN_MONTHLY = `${brand.productPrefix}.monthly`;
 export const PLAN_ANNUAL = `${brand.productPrefix}.annual`;
 export const PLAN_LIFETIME = `${brand.productPrefix}.lifetime`;
 
-export const SUBSCRIPTION_SKUS = [PLAN_ANNUAL, PLAN_MONTHLY] as const;
+export const SUBSCRIPTION_SKUS = [PLAN_MONTHLY, PLAN_ANNUAL] as const;
 export const LIFETIME_SKU = PLAN_LIFETIME;
-export const ALL_SKUS = [PLAN_ANNUAL, PLAN_MONTHLY, PLAN_LIFETIME] as const;
+export const ALL_SKUS = [PLAN_MONTHLY, PLAN_ANNUAL, PLAN_LIFETIME] as const;
 
 /**
  * What each store sells. There is no lifetime product on Google Play (ruled December 5, 2026), so
@@ -119,7 +119,7 @@ export interface PlanProduct {
   displayPrice: string;
 }
 
-/** Plans in the order the paywall shows them. Anything else the store sends is dropped, and a repeat is kept once. */
+/** Plans in the order the paywall shows them: monthly, yearly, then lifetime where it is sold. Anything else the store sends is dropped, and a repeat is kept once. */
 export function orderPlans<T extends { id: string }>(products: T[]): T[] {
   return (ALL_SKUS as readonly string[]).map((id) => products.find((p) => p.id === id)).filter((p): p is T => !!p);
 }

@@ -13,7 +13,7 @@ module.exports = () => ({
   scheme: brand.scheme,
   android: {
     package: brand.androidPackage,
-    versionCode: 4,
+    versionCode: 5,
     // Photos are picked with the system picker and saving needs no read access, so the broad photo read
     // permissions are removed. Google Play restricts them. The app draws over no other app and records no sound.
     blockedPermissions: [
@@ -22,6 +22,10 @@ module.exports = () => ({
       'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',
       // No feature asks for a fingerprint or a vibration, so the app does not request them.
+      // No app code makes a network call, and saving a photo only adds one. Play Billing talks to the Play Store app.
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.INTERNET',
+      'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
       'android.permission.VIBRATE',
@@ -42,6 +46,7 @@ module.exports = () => ({
   },
   plugins: [
     'expo-router',
+    './plugins/withSellerSealAndroid',
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: '#1C0708' }],
     'expo-sqlite',
     'expo-sharing',

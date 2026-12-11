@@ -6,6 +6,7 @@
 import type { PhotoAdjust } from './adjust';
 import { countOnce, type Counter } from './counter';
 import type { StampDesign } from './design';
+import type { SellerProfile } from './profile';
 import { runBatch, type BatchItem, type RunOptions } from './queue';
 
 export interface Ledger {
@@ -13,17 +14,21 @@ export interface Ledger {
   runId: string;
   /** The design as it was when this run began. A retry uses it, so old rows never pose as a new design. */
   design: StampDesign;
+  /** The seller's profile as it was when the run began, so a retry stamps the same words. Older records have none. */
+  profile?: SellerProfile;
   adjusts: Record<string, PhotoAdjust>;
   items: BatchItem[];
   /** Stamped copies already placed in the camera roll. */
   savedUris: string[];
+  /** The copy being placed in the camera roll right now. If the app dies then, the copy may or may not be there. */
+  saving?: string | null;
   startedAt: number;
 }
 
 export const stampKey = (runId: string, itemId: string): string => `${runId}:${itemId}`;
 
-export function newLedger(args: { runId: string; design: StampDesign; adjusts: Record<string, PhotoAdjust>; items: BatchItem[]; now: number }): Ledger {
-  return { v: 1, runId: args.runId, design: args.design, adjusts: args.adjusts, items: args.items, savedUris: [], startedAt: args.now };
+export function newLedger(args: { runId: string; design: StampDesign; profile?: SellerProfile; adjusts: Record<string, PhotoAdjust>; items: BatchItem[]; now: number }): Ledger {
+  return { v: 1, runId: args.runId, design: args.design, profile: args.profile, adjusts: args.adjusts, items: args.items, savedUris: [], startedAt: args.now };
 }
 
 const STATUSES = ['waiting', 'working', 'done', 'failed', 'blocked'];
@@ -44,7 +49,7 @@ export function restoreLedger(raw: unknown, exists: (uri: string) => boolean): L
     else items.push({ id: x.id, sourceUri: x.sourceUri, status: x.status, outputUri: out, error: typeof x.error === 'string' ? x.error : null });
   }
   const saved = Array.isArray(r.savedUris) ? r.savedUris.filter((u): u is string => typeof u === 'string') : [];
-  return { v: 1, runId: r.runId, design: r.design, adjusts: r.adjusts && typeof r.adjusts === 'object' ? r.adjusts : {}, items, savedUris: saved, startedAt: typeof r.startedAt === 'number' ? r.startedAt : 0 };
+  return { v: 1, runId: r.runId, design: r.design, profile: r.profile && typeof r.profile === 'object' ? r.profile : undefined, saving: typeof r.saving === 'string' ? r.saving : null, adjusts: r.adjusts && typeof r.adjusts === 'object' ? r.adjusts : {}, items, savedUris: saved, startedAt: typeof r.startedAt === 'number' ? r.startedAt : 0 };
 }
 
 /** Counts every done photo in the ledger that the counter has not counted yet. Safe to run on every start. */
@@ -115,3 +120,45 @@ export async function runLedger(run: LedgerRun): Promise<Ledger> {
   ledger = { ...ledger, items: out };
   return ledger;
 }
+
+export interface SaveCopiesPorts {
+  /** Places one copy in the camera roll. */
+  place: (uri: string) => Promise<'saved' | 'failed'>;
+  /** Asks for permission to save. False when the phone said no. */
+  allowed: () => Promise<{ granted: boolean; canAskAgain: boolean }>;
+  /** Records the ledger. False when the phone refused the write. */
+  persist: (l: Ledger) => boolean;
+}
+
+export interface SaveCopiesResult {
+  ledger: Ledger;
+  allowed: boolean;
+  canAskAgain: boolean;
+  failed: string[];
+}
+
+/**
+ * Puts the unsaved stamped copies in the camera roll, one at a time. Before each one the ledger notes which
+ * copy is being placed, and right after it the copy is recorded as saved. Only a death in the instant between
+ * the two leaves a copy that may already be in the camera roll, and the ledger then says which one, so the
+ * screen can warn the seller instead of silently saving a duplicate.
+ */
+export async function saveCopies(ledger: Ledger, ports: SaveCopiesPorts): Promise<SaveCopiesResult> {
+  const perm = await ports.allowed();
+  if (!perm.granted) return { ledger, allowed: false, canAskAgain: perm.canAskAgain, failed: unsavedCopies(ledger) };
+  let l = ledger;
+  const failed: string[] = [];
+  for (const uri of unsavedCopies(ledger)) {
+    if (l.savedUris.includes(uri)) continue;
+    l = { ...l, saving: uri };
+    ports.persist(l);
+    const r = await ports.place(uri);
+    l = r === 'saved' ? { ...l, savedUris: [...l.savedUris, uri], saving: null } : { ...l, saving: null };
+    ports.persist(l);
+    if (r !== 'saved') failed.push(uri);
+  }
+  return { ledger: l, allowed: true, canAskAgain: true, failed };
+}
+
+/** Copies that may already be in the camera roll from before the app closed. */
+export const maybeSaved = (l: Ledger | null): string[] => (l?.saving && !l.savedUris.includes(l.saving) ? [l.saving] : []);
