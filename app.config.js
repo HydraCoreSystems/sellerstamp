@@ -13,7 +13,7 @@ module.exports = () => ({
   scheme: brand.scheme,
   android: {
     package: brand.androidPackage,
-    versionCode: 5,
+    versionCode: 6,
     // Photos are picked with the system picker and saving needs no read access, so the broad photo read
     // permissions are removed. Google Play restricts them. The app draws over no other app and records no sound.
     blockedPermissions: [

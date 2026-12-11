@@ -6,11 +6,12 @@
  *
  * Prices live on the store's side and are shown from the store's own answer, never typed in here.
  */
-import brand from './brand.json';
 
-export const PLAN_MONTHLY = `${brand.productPrefix}.monthly`;
-export const PLAN_ANNUAL = `${brand.productPrefix}.annual`;
-export const PLAN_LIFETIME = `${brand.productPrefix}.lifetime`;
+// Full literals on purpose: the finished-bundle verify gate greps the Hermes bytecode for the
+// exact store product ids. A runtime prefix join never appears in the bundle as a full id.
+export const PLAN_MONTHLY = 'com.gatheringmoss.sellerseal.monthly';
+export const PLAN_ANNUAL = 'com.gatheringmoss.sellerseal.annual';
+export const PLAN_LIFETIME = 'com.gatheringmoss.sellerseal.lifetime';
 
 export const SUBSCRIPTION_SKUS = [PLAN_MONTHLY, PLAN_ANNUAL] as const;
 export const LIFETIME_SKU = PLAN_LIFETIME;

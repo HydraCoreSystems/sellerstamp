@@ -49,7 +49,10 @@ describe('the free stamp count', () => {
 });
 
 describe('what the seller has paid for', () => {
-  it('builds the product ids from the one brand file, so a rename is one edit', () => {
+  it('uses the full store product ids, matching the brand prefix', () => {
+    expect(PLAN_MONTHLY).toBe('com.gatheringmoss.sellerseal.monthly');
+    expect(PLAN_ANNUAL).toBe('com.gatheringmoss.sellerseal.annual');
+    expect(PLAN_LIFETIME).toBe('com.gatheringmoss.sellerseal.lifetime');
     expect(PLAN_MONTHLY).toBe(`${brand.productPrefix}.monthly`);
     expect(PLAN_ANNUAL).toBe(`${brand.productPrefix}.annual`);
     expect(PLAN_LIFETIME).toBe(`${brand.productPrefix}.lifetime`);
