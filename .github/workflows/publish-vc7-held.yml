@@ -1,0 +1,28 @@
+name: Hold SellerSeal vc7 bundle
+on:
+  push:
+    branches: [claude/publish-sellerseal-vc7]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  hold:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: '48840948563'
+      SHA: e226b738d84e003e18ae240b03626ecc5ba561b3
+      TAG: sellerseal-android-1.0.0-vc7-held
+      DIGEST: e775e3aa59dae435dcf134dbcc52b22fd8de022f2a64b1f36babc46470c38f54
+    steps:
+      - name: Verify the signed artifact and attach it to the existing draft
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha,conclusion --jq '.headSha + ":" + .conclusion')" = "$SHA:success"
+          gh run download "$RUN" -n sellerseal-android-aab -D new
+          grep -qx 'AAB CHECK: PASS' new/android-verify.txt
+          grep -Eq '^versionCode: +7$' new/android-verify.txt
+          printf '%s  %s\n' "$DIGEST" new/sellerseal-7.aab | sha256sum -c
+          test "$(gh release view "$TAG" --json isDraft,targetCommitish --jq '(.isDraft|tostring) + ":" + .targetCommitish')" = "true:$SHA"
+          gh release upload "$TAG" new/sellerseal-7.aab new/android-verify.txt
