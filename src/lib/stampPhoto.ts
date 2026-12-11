@@ -2,13 +2,16 @@ import { ImageFormat, PaintStyle, Skia, type SkCanvas, type SkImage } from '@sho
 import { Directory, File, Paths } from 'expo-file-system';
 import { NO_ADJUST, type PhotoAdjust } from '../core/adjust';
 import type { StampDesign } from '../core/design';
-import { buildPlan, type Op } from '../core/plan';
+import { LOGO_UNREADABLE, buildPlan, drawProblem, type Op } from '../core/plan';
 import { initials, type SellerProfile } from '../core/profile';
 import { stampText } from '../core/text';
 import { fontFor, measureText } from './fonts';
 import { newId } from './id';
 import { loadLogo, type LoadedLogo } from './logo';
 import { readablePhoto } from './readable';
+
+/** Where finished stamped copies live until the seller saves or discards them. Not the cache: the phone empties that. */
+export const stampedDir = (): Directory => new Directory(Paths.document, 'stamped');
 
 export interface StampRequest {
   photoUri: string;
@@ -22,6 +25,8 @@ export interface StampRequest {
    * short side of the photo. Left out for real stamps, which always keep the photo's own pixel size.
    */
   maxSide?: number;
+  /** Keeps the copy in the app's own files, where it survives the app closing. Previews go to the cache. */
+  durable?: boolean;
 }
 
 export interface Stamped {
@@ -104,7 +109,10 @@ export async function stampPhoto(req: StampRequest): Promise<Stamped> {
   if (shrink === 1) canvas.drawImage(image, 0, 0);
   else canvas.drawImageRect(image, Skia.XYWHRect(0, 0, w, h), Skia.XYWHRect(0, 0, outW, outH), Skia.Paint());
 
-  const logo = req.design.logoMode !== 'off' ? await loadLogo(req.design.logoFile) : null;
+  const wantsLogo = req.design.logoMode !== 'off' && !!req.design.logoFile;
+  const logo = wantsLogo ? await loadLogo(req.design.logoFile) : null;
+  // A chosen logo that cannot be read never turns into a silent stamp without it.
+  if (wantsLogo && !logo) throw new Error(LOGO_UNREADABLE);
   const text = stampText({
     sellerName: req.profile.sellerName,
     roomName: req.design.roomName || req.profile.roomName,
@@ -124,11 +132,14 @@ export async function stampPhoto(req: StampRequest): Promise<Stamped> {
     measure: measureText,
     logo: logo ? { aspect: logo.aspect } : null,
   });
+  // Nothing is written and nothing is counted for a list with nothing readable in it.
+  const problem = drawProblem(ops, outW, outH);
+  if (problem) throw new Error(problem);
   run(canvas, ops, logo);
 
   surface.flush();
   const bytes = surface.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 92);
-  const dir = new Directory(Paths.cache, 'stamped');
+  const dir = req.durable ? stampedDir() : new Directory(Paths.cache, 'stamped');
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   const out = new File(dir, `stamped_${newId()}.jpg`);
   // In SDK 58 write is asynchronous. Waiting for it means the copy is complete before anything saves it.

@@ -131,6 +131,12 @@ export const STUDIO = {
 };
 
 export const BATCH = {
+  leaveTitle: (n: number) => (n === 1 ? '1 stamped photo is not saved yet' : `${n} stamped photos are not saved yet`),
+  leaveBody: 'If you leave now they are thrown away. Photos already saved to your camera roll stay there.',
+  leaveKeep: 'Stay and save',
+  leaveDiscard: 'Throw them away',
+  resume: 'Continue your last batch',
+  resumeHint: (n: number) => (n === 1 ? '1 stamped photo is waiting to be saved.' : `${n} stamped photos are waiting to be saved.`),
   title: 'Stamping',
   waiting: 'Waiting',
   working: 'Stamping',
@@ -280,3 +286,6 @@ export function allCopy(): string[] {
   out.push(stampsLine(3, false), stampsLine(3, true), leftLine(1), leftLine(5), ...paywallTerms('ios'), ...paywallTerms('android'), paywallBody('android'));
   return out;
 }
+
+/** Shown across the top while the phone refuses a write. */
+export const STORAGE_PROBLEM = 'This phone would not save your latest changes. Free up some storage, then change something again to try once more.';

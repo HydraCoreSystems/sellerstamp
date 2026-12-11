@@ -374,3 +374,34 @@ export function buildPlan(i: PlanInput): Op[] {
       return badge(i, d.corner, null, d.opacity);
   }
 }
+
+export const NOTHING_TO_STAMP = 'There are no words or logo to stamp. Add your name or a logo in the design.';
+export const PHOTO_TOO_SMALL = 'This photo is too small to stamp.';
+export const LOGO_UNREADABLE = 'Your logo could not be read. Choose it again in the design.';
+
+const finite = (n: number) => Number.isFinite(n);
+
+/**
+ * Whether a draw list may be written to a photo. Returns the words to show when it may not, and null when
+ * it is fine. A list with nothing readable in it must stop before a file is written or a stamp is counted.
+ */
+export function drawProblem(ops: Op[], width: number, height: number): string | null {
+  if (width < 2 || height < 2) return PHOTO_TOO_SMALL;
+  const sane = ops.every((op) => {
+    switch (op.kind) {
+      case 'rect':
+        return [op.x, op.y, op.w, op.h].every(finite);
+      case 'circle':
+        return [op.cx, op.cy, op.r].every(finite);
+      case 'poly':
+        return op.points.every(finite);
+      case 'text':
+        return [op.x, op.y, op.size].every(finite);
+      case 'logo':
+        return [op.x, op.y, op.w, op.h].every(finite) && op.w > 0 && op.h > 0;
+    }
+  });
+  if (!sane) return NOTHING_TO_STAMP;
+  const readable = ops.some((op) => (op.kind === 'text' && op.text.trim() !== '') || op.kind === 'logo');
+  return readable ? null : NOTHING_TO_STAMP;
+}

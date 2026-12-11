@@ -1,0 +1,74 @@
+import { File } from 'expo-file-system';
+import { hasUnsaved, newLedger, reconcile, restoreLedger, unsavedCopies, type Ledger } from '../core/ledger';
+import type { Counter } from '../core/counter';
+import { newId } from './id';
+import { getSession, restoreSession, startRun } from './session';
+import { KEYS, loadJson, removeJson, saveJson } from './storage';
+import { stampedDir } from './stampPhoto';
+import type { StampDesign } from '../core/design';
+
+const exists = (uri: string): boolean => {
+  try {
+    return new File(uri).exists;
+  } catch {
+    return false;
+  }
+};
+
+let booted: Ledger | null | undefined;
+
+/** Reads the saved batch once at start, puts it back in the session, and removes stamped files nothing refers to. */
+export function bootLedger(): Ledger | null {
+  if (booted !== undefined) return booted;
+  const l = restoreLedger(loadJson<unknown>(KEYS.ledger, null), exists);
+  booted = l;
+  if (l) restoreSession(l);
+  sweepOrphans(l);
+  return l;
+}
+
+export const countAfterBoot = (c: Counter): Counter => reconcile(c, bootLedger());
+
+function sweepOrphans(l: Ledger | null): void {
+  try {
+    const dir = stampedDir();
+    if (!dir.exists) return;
+    const keep = new Set((l?.items ?? []).map((x) => x.outputUri).filter(Boolean));
+    for (const f of dir.list()) if (f instanceof File && !keep.has(f.uri)) f.delete();
+  } catch {
+    // A stray file that will not go is harmless.
+  }
+}
+
+/** The ledger as the session holds it now. */
+export function currentLedger(): Ledger | null {
+  const s = getSession();
+  if (!s.runId || !s.design || s.items.length === 0) return null;
+  return { v: 1, runId: s.runId, design: s.design, adjusts: s.adjusts, items: s.items, savedUris: s.savedUris, startedAt: s.startedAt };
+}
+
+export const persistLedger = (l: Ledger | null = currentLedger()): boolean => (l ? saveJson(KEYS.ledger, l) : true);
+
+/** Whether stamped photos would be lost by leaving or replacing this batch. */
+export const sessionHasUnsaved = (): boolean => hasUnsaved(currentLedger());
+export const sessionUnsavedCount = (): number => unsavedCopies(currentLedger()).length;
+
+/** Begins a new run from the photos in the session with this design. Old rows never carry over. */
+export function beginRun(design: StampDesign): Ledger | null {
+  const s = getSession();
+  if (s.photos.length === 0) return null;
+  return startRun(design, newId());
+}
+
+/** Throws the saved batch away: its stamped copies and its record. Photos already in the camera roll stay there. */
+export function discardRun(): void {
+  try {
+    const dir = stampedDir();
+    if (dir.exists) for (const f of dir.list()) if (f instanceof File) f.delete();
+  } catch {
+    // See sweepOrphans.
+  }
+  removeJson(KEYS.ledger);
+}
+
+export { newLedger };

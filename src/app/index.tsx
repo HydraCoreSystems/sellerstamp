@@ -6,7 +6,8 @@ import brand from '../core/brand.json';
 import { BATCH, HOME, HONESTY, SETTINGS, leftLine, stampsLine } from '../core/copy';
 import { useApp } from '../lib/app';
 import { takePhoto, pickPhotos, type PickResult } from '../lib/pick';
-import { startSession } from '../lib/session';
+import { clearSession, startSession, useSession } from '../lib/session';
+import { discardRun, sessionHasUnsaved, sessionUnsavedCount } from '../lib/ledgerStore';
 import { useSampleStamp } from '../lib/useSampleStamp';
 import { Button, Chip, Panel, Row, Rule, SealMark, Section, TintCard, Wordmark, SCREEN_PAD, colors, face, shadow, type } from '../ui/kit';
 const OK = 'OK';
@@ -15,12 +16,27 @@ export default function Home() {
   const app = useApp();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  const session = useSession();
+  const unsaved = sessionUnsavedCount();
   const hero = useSampleStamp(app.design, app.profile, { maxSide: 800, frame: [1200, 650] });
   const room = app.design.roomName || app.profile.roomName;
   if (!app.ready) return <Redirect href="/welcome" />;
 
+  const throwAway = () => {
+    discardRun();
+    clearSession();
+  };
+
   const go = async (get: () => Promise<PickResult>) => {
-    if (busy) return;
+    if (busy || session.running) return;
+    // Stamped photos not yet saved are never thrown away without asking.
+    if (sessionHasUnsaved()) {
+      Alert.alert(BATCH.leaveTitle(unsaved), BATCH.leaveBody, [
+        { text: BATCH.resume, onPress: () => router.push('/batch') },
+        { text: BATCH.leaveDiscard, style: 'destructive', onPress: () => { throwAway(); void go(get); } },
+      ]);
+      return;
+    }
     setBusy(true);
     try {
       const res = await get();
@@ -66,6 +82,20 @@ export default function Home() {
           </View>
         </View>
       </Pressable>
+
+      {session.items.length > 0 ? (
+        <Panel style={{ padding: 16, marginBottom: 16 }}>
+          <Text style={type.cardTitle}>{BATCH.resume}</Text>
+          {unsaved > 0 ? <Text style={[type.secondary, { marginVertical: 4 }]}>{BATCH.resumeHint(unsaved)}</Text> : null}
+          <Button title={BATCH.resume} onPress={() => router.push('/batch')} style={{ marginTop: 8 }} />
+          <Button
+            title={BATCH.leaveDiscard}
+            kind="quiet"
+            disabled={session.running}
+            onPress={() => (unsaved > 0 ? Alert.alert(BATCH.leaveTitle(unsaved), BATCH.leaveBody, [{ text: BATCH.leaveKeep, style: 'cancel' }, { text: BATCH.leaveDiscard, style: 'destructive', onPress: throwAway }]) : throwAway())}
+          />
+        </Panel>
+      ) : null}
 
       <Button title={HOME.pick} onPress={() => void go(pickPhotos)} disabled={busy} style={{ marginBottom: 12 }} />
       <Button title={HOME.camera} kind="secondary" onPress={() => void go(takePhoto)} disabled={busy} />

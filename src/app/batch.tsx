@@ -1,15 +1,17 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlatList, Image, Linking, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Linking, Text, View } from 'react-native';
 import { BATCH, HONESTY } from '../core/copy';
-import { hasWork, resumeBlocked, runBatch, startBatch, stampedUris, summarize, type BatchItem } from '../core/queue';
+import { runLedger } from '../core/ledger';
+import { hasWork, resumeBlocked, stampedUris, summarize, type BatchItem } from '../core/queue';
 import { toDay } from '../core/text';
 import { useApp } from '../lib/app';
 import { saveToGallery } from '../lib/gallery';
 import { canShare, sharePhoto } from '../lib/share';
 import { stampPhoto } from '../lib/stampPhoto';
 import { clearSession, getSession, setSession, useSession } from '../lib/session';
+import { beginRun, currentLedger, discardRun, persistLedger, sessionUnsavedCount } from '../lib/ledgerStore';
 import { emitReceipt } from '../core/receipt';
 import { Button, Row, SCREEN_PAD, SealMark, Spinner, colors, face, shadow, type } from '../ui/kit';
 
@@ -43,45 +45,45 @@ export default function Batch() {
   useEffect(() => {
     appRef.current = app;
   });
-  // The design in use when stamping began. A stamp run never changes midway.
-  const design = useRef(app.design).current;
   const sizes = useRef(new Map<string, { w: number; h: number }>());
   const started = useRef(false);
   const asked = useRef(false);
+  const saving = useRef(false);
+  const [savingNow, setSavingNow] = useState(false);
 
   const run = useCallback(async (only?: string) => {
-    if (getSession().running) return;
+    const ledger = currentLedger();
+    if (getSession().running || !ledger) return;
     setSession({ running: true });
     const day = toDay(new Date());
     try {
-      const out = await runBatch({
-        items: getSession().items,
+      const out = await runLedger({
+        ledger,
         only,
         allowance: appRef.current.left,
+        // Each photo is saved to the ledger first and counted by its own id after, so a crash or a retry never counts twice.
+        ports: {
+          save: persistLedger,
+          count: (key) => appRef.current.countStamp(key),
+          onUpdate: (l) => setSession({ items: l.items }),
+          onStorageFailure: () => appRef.current.reportStorageProblem(),
+        },
         stamp: async (item) => {
-          const r = await stampPhoto({ photoUri: item.sourceUri, design, profile: appRef.current.profile, adjust: getSession().adjusts[item.id], day });
+          // The run's own design, not whatever the seller has edited since.
+          const r = await stampPhoto({ photoUri: item.sourceUri, design: ledger.design, profile: appRef.current.profile, adjust: ledger.adjusts[item.id], day, durable: true });
           sizes.current.set(item.id, { w: r.width, h: r.height });
+          await emitReceipt({ photoId: item.id, stampedAt: Date.now(), designId: ledger.design.id, style: ledger.design.style, width: r.width, height: r.height, sourceUri: item.sourceUri, outputUri: r.uri }).catch(() => undefined);
           return r.uri;
         },
-        onUpdate: (items) => setSession({ items }),
-        onStamped: async (item) => {
-          // Counted the moment it is made, so a stamp is never counted twice and never lost.
-          appRef.current.countStamps(1);
-          const got = getSession().items.find((x) => x.id === item.id);
-          const size = sizes.current.get(item.id);
-          if (got?.outputUri && size) {
-            await emitReceipt({ photoId: item.id, stampedAt: Date.now(), designId: design.id, style: design.style, width: size.w, height: size.h, sourceUri: item.sourceUri, outputUri: got.outputUri });
-          }
-        },
       });
-      if (out.some((x) => x.status === 'blocked') && !asked.current) {
+      if (out.items.some((x) => x.status === 'blocked') && !asked.current) {
         asked.current = true;
         router.push('/paywall');
       }
     } finally {
       setSession({ running: false });
     }
-  }, [design]);
+  }, []);
 
   useEffect(() => {
     void canShare().then(setShareOk);
@@ -89,10 +91,23 @@ export default function Batch() {
     started.current = true;
     const s = getSession();
     if (s.items.length === 0 && s.photos.length > 0) {
-      setSession({ items: startBatch(s.photos.map((p) => ({ id: p.id, uri: p.uri }))) });
+      // A new run always starts from the picked photos and the design as it is now.
+      discardRun();
+      const l = beginRun(appRef.current.design);
+      if (l && !persistLedger(l)) appRef.current.reportStorageProblem();
       void run();
     }
   }, [run]);
+
+  // While photos are being stamped the screen cannot be left, so a back press never strands a run.
+  const navigation = useNavigation<{ addListener: (type: 'beforeRemove', cb: (e: { preventDefault: () => void }) => void) => () => void }>();
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (getSession().running) e.preventDefault();
+      }),
+    [navigation],
+  );
 
   // After the seller unlocks stamps, photos held back by the count go back in line and run.
   useEffect(() => {
@@ -110,17 +125,38 @@ export default function Batch() {
   const pendingSave = stamped.filter((u) => !session.savedUris.includes(u));
 
   const saveAll = async () => {
-    const todo = stampedUris(getSession().items).filter((u) => !getSession().savedUris.includes(u));
-    if (todo.length === 0) return setSave({ kind: 'saved' });
-    const r = await saveToGallery(todo);
-    setSession({ savedUris: [...getSession().savedUris, ...r.saved] });
-    if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
-    else setSave(r.failed.length ? { kind: 'partial' } : { kind: 'saved' });
+    // One save at a time: a second tap while the first runs does nothing, so no photo is saved twice.
+    if (saving.current) return;
+    saving.current = true;
+    setSavingNow(true);
+    try {
+      const todo = stampedUris(getSession().items).filter((u) => !getSession().savedUris.includes(u));
+      if (todo.length === 0) return setSave({ kind: 'saved' });
+      const r = await saveToGallery(todo);
+      const have = getSession().savedUris;
+      setSession({ savedUris: [...have, ...r.saved.filter((u) => !have.includes(u))] });
+      if (!persistLedger()) appRef.current.reportStorageProblem();
+      if (!r.allowed) setSave({ kind: 'denied', canAskAgain: r.canAskAgain });
+      else setSave(r.failed.length ? { kind: 'partial' } : { kind: 'saved' });
+    } finally {
+      saving.current = false;
+      setSavingNow(false);
+    }
+  };
+
+  const leave = () => {
+    discardRun();
+    clearSession();
+    router.replace('/');
   };
 
   const more = () => {
-    clearSession();
-    router.replace('/');
+    const n = sessionUnsavedCount();
+    if (n === 0) return leave();
+    Alert.alert(BATCH.leaveTitle(n), BATCH.leaveBody, [
+      { text: BATCH.leaveKeep, style: 'cancel' },
+      { text: BATCH.leaveDiscard, style: 'destructive', onPress: leave },
+    ]);
   };
 
   if (items.length === 0) {
@@ -187,7 +223,7 @@ export default function Batch() {
         <Button
           title={save.kind === 'denied' || save.kind === 'partial' ? BATCH.saveAgain : BATCH.saveAll}
           onPress={() => void saveAll()}
-          disabled={stamped.length === 0 || session.running || (save.kind === 'saved' && pendingSave.length === 0)}
+          disabled={stamped.length === 0 || session.running || savingNow || (save.kind === 'saved' && pendingSave.length === 0)}
         />
         <Row style={{ marginTop: 8, justifyContent: 'space-between' }}>
           {hasWork(items) && !session.running && sum.blocked === 0 ? <Button title={BATCH.continue} kind="quiet" onPress={() => void run()} /> : <View />}

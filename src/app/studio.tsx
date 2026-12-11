@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_ADJUST, NUDGE_STEP, SCALE_STEP, isAdjusted, nudge, type PhotoAdjust } from '../core/adjust';
-import { CORNER_NAMES, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
+import { BATCH, CORNER_NAMES, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
 import {
   CORNERS,
   FONTS,
@@ -27,6 +27,7 @@ import { chooseLogo, deleteLogo, logoUri } from '../lib/logo';
 import { useSampleStamp } from '../lib/useSampleStamp';
 import { discardStamped, makeSamplePhoto, stampPhoto } from '../lib/stampPhoto';
 import { getSession, setSession, useSession } from '../lib/session';
+import { discardRun, sessionUnsavedCount } from '../lib/ledgerStore';
 import { Button, Chip, Field, KeyboardScreen, RoundButton, Row, Section, Slider, Spinner, Swatches, Toggle, colors, face, shadow, type } from '../ui/kit';
 
 /** One miniature of a style: the seller's own words, colors and font on the sample plant. */
@@ -158,9 +159,22 @@ export default function Studio() {
     if (old && !app.library.designs.some((d) => d.id !== draft.id && d.logoFile === old)) deleteLogo(old);
   };
 
-  const start = () => {
+  const begin = () => {
     app.saveOne(draft);
+    // A new run never reuses rows from an earlier one, so old done rows cannot pose as this design.
+    discardRun();
+    setSession({ items: [], savedUris: [], runId: null, design: null });
     router.push('/batch');
+  };
+
+  const start = () => {
+    if (getSession().running) return;
+    const n = sessionUnsavedCount();
+    if (n === 0) return begin();
+    Alert.alert(BATCH.leaveTitle(n), BATCH.leaveBody, [
+      { text: BATCH.leaveKeep, style: 'cancel', onPress: () => router.push('/batch') },
+      { text: BATCH.leaveDiscard, style: 'destructive', onPress: begin },
+    ]);
   };
 
   const sampleLine = draft.customText.trim() || [app.profile.sellerName, draft.roomName || app.profile.roomName].filter(Boolean).join('  \u00B7  ');

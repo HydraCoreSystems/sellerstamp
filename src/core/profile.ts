@@ -35,6 +35,19 @@ export function profileReady(p: SellerProfile): boolean {
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '';
-  const letters = words.map((w) => Array.from(w).find((c) => /\p{L}|\p{N}/u.test(c)) ?? '').filter(Boolean);
+  // The first letter or digit of each word, with any accents or marks that belong to it.
+  const mark = /^\p{M}$/u;
+  const letters = words
+    .map((w) => {
+      const chars = Array.from(w);
+      const at = chars.findIndex((c) => /\p{L}|\p{N}/u.test(c));
+      if (at < 0) return '';
+      let end = at + 1;
+      while (end < chars.length && mark.test(chars[end])) end++;
+      return chars.slice(at, end).join('');
+    })
+    .filter(Boolean);
+  // A name of only symbols or emoji has no letters. Nothing is shown, rather than a broken mark.
+  if (letters.length === 0) return '';
   return (letters.length === 1 ? letters[0] : letters[0] + letters[letters.length - 1]).toUpperCase();
 }

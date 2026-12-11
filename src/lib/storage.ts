@@ -12,11 +12,21 @@ export function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
-export function saveJson(key: string, value: unknown): void {
+/** Writes a value. Returns false when the phone refused (storage full, locked), so a screen can say so. */
+export function saveJson(key: string, value: unknown): boolean {
   try {
     Storage.setItemSync(key, JSON.stringify(value));
+    return true;
   } catch {
-    // The next change tries again. Losing one write never stops stamping.
+    return false;
+  }
+}
+
+export function removeJson(key: string): void {
+  try {
+    Storage.removeItemSync(key);
+  } catch {
+    // Nothing to remove, or it would not go. Either way the next start reads what is there.
   }
 }
 
@@ -26,11 +36,13 @@ export const KEYS = {
   entitlement: 'entitlement.v1',
   counter: 'stamps.v1',
   onboarded: 'onboarded.v1',
+  ledger: 'ledger.v1',
 } as const;
 
 /**
- * The free stamp count lives in the iPhone Keychain, which survives deleting and reinstalling the app,
- * so the count cannot be reset by a reinstall. It stays on this phone and is never sent anywhere.
+ * The free stamp count is kept in secure storage (the iPhone Keychain, or Android's encrypted store) and
+ * in the app's own storage. It is not promised to survive a reinstall: on iPhone the Keychain usually does,
+ * on Android a reinstall or cleared data can reset it. It stays on this phone and is never sent anywhere.
  * If the Keychain cannot be read, the count falls back to the phone's own storage.
  */
 export function loadCounter(): Counter {
@@ -43,12 +55,15 @@ export function loadCounter(): Counter {
   return readCounter(loadJson<unknown>(KEYS.counter, EMPTY_COUNTER));
 }
 
-export function saveCounter(c: Counter): void {
+/** Records the count. True when at least one copy was written. */
+export function saveCounter(c: Counter): boolean {
   const text = JSON.stringify(c);
+  let secure = false;
   try {
     SecureStore.setItem(KEYS.counter, text, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+    secure = true;
   } catch {
     // Keep the plain copy below.
   }
-  saveJson(KEYS.counter, c);
+  return saveJson(KEYS.counter, c) || secure;
 }
