@@ -213,3 +213,15 @@ describe('backup and restore', () => {
     expect(readCounter(JSON.parse(JSON.stringify(c)))).toEqual(c);
   });
 });
+
+describe('Studio font chips: no misleading specimen line', () => {
+  it('the large specimen line under the font chips is gone, so the only picture of a font is the stamp itself', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/app/studio.tsx', 'utf8');
+    // The old line drew the seller's words in the system sans face for every choice. Nothing in Studio may draw
+    // a text specimen whose weight follows the Bold switch without also naming the chosen family.
+    expect(src).not.toMatch(/sampleLine/);
+    expect(src).not.toMatch(/fontWeight:\s*draft\.bold/);
+    expect(src).not.toMatch(/fontSize:\s*20,\s*color:\s*colors\.ivory/);
+  });
+});

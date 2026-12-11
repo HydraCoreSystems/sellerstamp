@@ -198,7 +198,6 @@ export default function Studio() {
     ]);
   };
 
-  const sampleLine = draft.customText.trim() || [app.profile.sellerName, draft.roomName || app.profile.roomName].filter(Boolean).join('  \u00B7  ');
   const ctl = controlsFor(draft, app.profile);
   const hiddenNames = inertNames(ctl, { font: STUDIO.font, textColor: STUDIO.textColor, customText: STUDIO.customText, date: STUDIO.showDate, bold: STUDIO.bold, strength: STUDIO.strength, bandColor: STUDIO.bandColor, spacing: STUDIO.spacing, angle: STUDIO.angle, corner: STUDIO.corner, logo: STUDIO.logo });
   const profileNotes = [
@@ -291,9 +290,6 @@ export default function Studio() {
               </Row>
             </>
           ) : null}
-          <Text style={{ fontSize: 20, color: colors.ivory, marginBottom: 14, fontWeight: draft.bold && fontSupportsBold(draft.font, Platform.OS) ? '700' : '400' }} numberOfLines={1}>
-            {sampleLine}
-          </Text>
           {ctl.bold && fontSupportsBold(draft.font, Platform.OS) ? (
             <Row style={{ justifyContent: 'space-between', marginBottom: 14 }}>
               <Text style={type.bodySemi}>{STUDIO.bold}</Text>
