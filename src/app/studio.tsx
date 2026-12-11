@@ -1,18 +1,20 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_ADJUST, NUDGE_STEP, SCALE_STEP, isAdjusted, nudge, type PhotoAdjust } from '../core/adjust';
 import { BATCH, CORNER_NAMES, notUsedLine, FONT_NAMES, STRENGTH_NAMES, STUDIO, STYLE_NAMES, STYLE_NOTES, leftLine, HONESTY } from '../core/copy';
 import {
   CORNERS,
-  FONTS,
   RANGES,
   STRENGTHS,
   STYLES,
   chooseDesign,
   duplicateDesign,
+  androidLook,
   controlsFor,
+  fontsFor,
+  MAX_DESIGNS,
   newDesign,
   removeDesign,
   saveDesign,
@@ -124,7 +126,14 @@ export default function Studio() {
     if (next) setDraft(next);
   };
 
+  const atLimit = () => {
+    if (app.library.designs.length < MAX_DESIGNS) return false;
+    Alert.alert(STUDIO.limitTitle, STUDIO.limitBody(MAX_DESIGNS));
+    return true;
+  };
+
   const addDesign = () => {
+    if (atLimit()) return;
     const d = { ...newDesign(newId(), app.profile), label: `${STUDIO.newDesign} ${app.library.designs.length + 1}` };
     const lib = chooseDesign(saveDesign(saveDesign(app.library, draft), d), d.id);
     app.saveLibrary(lib);
@@ -132,12 +141,19 @@ export default function Studio() {
   };
 
   const copyDesign = () => {
+    if (atLimit()) return;
     const lib = duplicateDesign(saveDesign(app.library, draft), draft.id, newId());
     app.saveLibrary(lib);
     setDraft(lib.designs[lib.designs.length - 1]);
   };
 
-  const dropDesign = () => {
+  const dropDesign = () =>
+    Alert.alert(STUDIO.removeTitle(draft.label), STUDIO.removeBody, [
+      { text: STUDIO.removeKeep, style: 'cancel' },
+      { text: STUDIO.removeConfirm, style: 'destructive', onPress: doDrop },
+    ]);
+
+  const doDrop = () => {
     const lib = removeDesign(app.library, draft.id);
     if (lib === app.library) return;
     if (draft.logoFile && !lib.designs.some((d) => d.logoFile === draft.logoFile)) deleteLogo(draft.logoFile);
@@ -147,8 +163,10 @@ export default function Studio() {
   };
 
   const pickLogo = async () => {
-    const name = await chooseLogo();
-    if (!name) return;
+    const got = await chooseLogo();
+    if (!got) return;
+    if ('error' in got) return Alert.alert(STUDIO.logoErrorTitle, got.error);
+    const name = got.name;
     const old = draft.logoFile;
     update({ logoFile: name, logoMode: draft.logoMode === 'off' ? 'beside' : draft.logoMode });
     if (old && !app.library.designs.some((d) => d.id !== draft.id && d.logoFile === old)) deleteLogo(old);
@@ -269,8 +287,8 @@ export default function Studio() {
         <Section title={STUDIO.look}>
           <Text style={[type.label, { marginBottom: 6 }]}>{STUDIO.font}</Text>
           <Row style={{ flexWrap: 'wrap' }}>
-            {FONTS.map((f) => (
-              <Chip key={f} title={FONT_NAMES[f]} active={draft.font === f} onPress={() => update({ font: f })} />
+            {fontsFor(Platform.OS).map((f) => (
+              <Chip key={f} title={FONT_NAMES[f]} active={androidLook(draft.font, Platform.OS) === f} onPress={() => update({ font: f })} />
             ))}
           </Row>
           <Text style={{ fontSize: 20, color: colors.ivory, marginBottom: 14, fontWeight: draft.bold ? '700' : '400' }} numberOfLines={1}>

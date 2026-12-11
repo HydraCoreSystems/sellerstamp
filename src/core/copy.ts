@@ -64,6 +64,9 @@ export const HOME = {
 };
 
 export const FIRST_RUN = {
+  backTitle: 'Welcome back',
+  backBody: 'Your name and room are kept on this phone. Check them, then carry on.',
+  sampleFailed: 'The sample could not be made. You can still finish. Your stamps will work on your own photos.',
   welcomeTitle: 'Stamp your photos in a minute',
   welcomeBody: 'Put your name and your room or shop on every photo of a sale, all at once, ready to post.',
   nameLabel: 'Your name or shop name',
@@ -78,6 +81,13 @@ export const FIRST_RUN = {
 };
 
 export const STUDIO = {
+  logoErrorTitle: 'Logo not changed',
+  limitTitle: 'That is the most designs you can keep',
+  limitBody: (n: number) => `You can keep ${n} designs. Remove one you no longer use to make room.`,
+  removeTitle: (name: string) => `Remove "${name || 'this design'}"?`,
+  removeBody: 'The design is deleted from this phone. Photos you already stamped are not changed.',
+  removeKeep: 'Keep it',
+  removeConfirm: 'Remove',
   wordsFromProfile: 'This style uses the words from your profile.',
   title: 'Your stamp',
   designs: 'Your designs',

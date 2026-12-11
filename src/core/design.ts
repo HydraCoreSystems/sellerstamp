@@ -241,3 +241,18 @@ export function controlsFor(style: StyleId, badgeOn: boolean): Controls {
     badgeWords: style === 'badge' || badgeAlso,
   };
 }
+
+/**
+ * The looks offered on each phone. Android has no copy of Georgia, Palatino and the others, so several of
+ * the eight looks drew the same face there. Android offers only the looks that really differ: clean, classic
+ * (serif), modern (light), display (condensed) and mono. A design saved with one of the other looks still
+ * draws exactly as it did before, because those looks map to the same Android faces.
+ */
+export const ANDROID_FONTS: FontId[] = ['clean', 'classic', 'modern', 'display', 'mono'];
+export const fontsFor = (platform: string): FontId[] => (platform === 'android' ? ANDROID_FONTS : FONTS);
+
+/** The offered look a saved look is drawn as on this phone, so the right chip shows as chosen. */
+export function androidLook(font: FontId, platform: string): FontId {
+  if (platform !== 'android') return font;
+  return font === 'book' ? 'classic' : font === 'typewriter' ? 'mono' : font === 'friendly' ? 'clean' : font;
+}

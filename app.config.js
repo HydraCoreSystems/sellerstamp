@@ -13,7 +13,7 @@ module.exports = () => ({
   scheme: brand.scheme,
   android: {
     package: brand.androidPackage,
-    versionCode: 3,
+    versionCode: 4,
     // Photos are picked with the system picker and saving needs no read access, so the broad photo read
     // permissions are removed. Google Play restricts them. The app draws over no other app and records no sound.
     blockedPermissions: [
@@ -21,6 +21,10 @@ module.exports = () => ({
       'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
       'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // No feature asks for a fingerprint or a vibration, so the app does not request them.
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.USE_FINGERPRINT',
+      'android.permission.VIBRATE',
     ],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#1C0708' },
   },

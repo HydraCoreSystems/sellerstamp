@@ -30,6 +30,8 @@ export default function Welcome() {
   const [room, setRoom] = useState(app.profile.roomName);
   const [sample, setSample] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // A name already on the phone means the seller is coming back, so the first step says so.
+  const [returning] = useState(() => app.profile.sellerName.trim() !== '');
 
   useEffect(() => {
     if (step !== 2) return;
@@ -66,8 +68,8 @@ export default function Welcome() {
         <View style={{ height: 18 }} />
         {step === 0 ? (
           <>
-            <Text style={[type.display, { marginBottom: 8, textAlign: 'center' }]}>{FIRST_RUN.welcomeTitle}</Text>
-            <Text style={[type.body, { color: colors.gold, marginBottom: 20, textAlign: 'center' }]}>{FIRST_RUN.welcomeBody}</Text>
+            <Text style={[type.display, { marginBottom: 8, textAlign: 'center' }]}>{returning ? FIRST_RUN.backTitle : FIRST_RUN.welcomeTitle}</Text>
+            <Text style={[type.body, { color: colors.gold, marginBottom: 20, textAlign: 'center' }]}>{returning ? FIRST_RUN.backBody : FIRST_RUN.welcomeBody}</Text>
             <Panel style={{ padding: 18 }}>
               <Field label={FIRST_RUN.nameLabel} value={name} onChangeText={(t) => setName(t.slice(0, LIMITS.sellerName))} placeholder={FIRST_RUN.namePlaceholder} autoFocus returnKeyType="next" />
             </Panel>
@@ -87,7 +89,7 @@ export default function Welcome() {
             <Text style={[type.title, { marginBottom: 6, textAlign: 'center' }]}>{FIRST_RUN.sampleTitle}</Text>
             <Text style={[type.secondary, { marginBottom: 16, textAlign: 'center' }]}>{FIRST_RUN.sampleBody}</Text>
             <View style={[{ aspectRatio: 4 / 3, backgroundColor: colors.stage, borderRadius: 8, borderWidth: 1, borderColor: colors.rule, overflow: 'hidden', marginBottom: 14, alignItems: 'center', justifyContent: 'center' }, shadow.card]}>
-              {sample ? <Image source={{ uri: sample }} style={{ width: '100%', height: '100%' }} accessibilityLabel={FIRST_RUN.sampleTitle} /> : failed ? null : <Spinner />}
+              {sample ? <Image source={{ uri: sample }} style={{ width: '100%', height: '100%' }} accessibilityLabel={FIRST_RUN.sampleTitle} /> : failed ? <Text style={[type.body, { color: colors.danger, padding: 16, textAlign: 'center' }]}>{FIRST_RUN.sampleFailed}</Text> : <Spinner />}
             </View>
             <Text style={[type.small, { marginBottom: 18 }]}>{HONESTY}</Text>
             <Button title={FIRST_RUN.done} onPress={finish} />
